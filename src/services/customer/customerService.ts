@@ -117,10 +117,18 @@ export const customerService = {
    * from-scratch roster even for repeat customers. */
   async importRows(rows: Array<import('../../utils/excelImport').ImportRow>, year: number = currentRealYear()) {
     const results = { imported: 0, updated: 0, skipped: 0, skippedEmails: [] as string[] };
+    const touched = new Set<string>(); // id đã được xử lý trong lần nhập này
+    const norm = (n: string) => n.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
     for (const row of rows) {
       const { firstName, lastName } = splitName(row.fullName);
       const greetingType = row.greetingType ?? 'ecard_only';
-      const existing = await customerRepository.findByEmail(row.email, year);
+      // Hộp thư chung: nhiều người có thể dùng chung 1 email → khớp theo email + họ tên.
+      // Nếu không trùng tên mà chỉ có đúng 1 dòng cũ chưa xử lý trong lần nhập này → coi là đổi tên (cập nhật).
+      const sameEmail = await customerRepository.findAllByEmail(row.email, year);
+      const existing =
+        sameEmail.find((c) => !touched.has(c.id) && norm(c.fullName) === norm(row.fullName)) ??
+        (sameEmail.length === 1 && !touched.has(sameEmail[0].id) ? sameEmail[0] : undefined);
+      if (existing) touched.add(existing.id);
 
       if (existing) {
         await customerRepository.update(existing.id, {
@@ -142,7 +150,7 @@ export const customerService = {
         continue;
       }
 
-      await customerRepository.create({
+      const created = await customerRepository.create({
         year,
         fullName: row.fullName,
         firstName,
@@ -163,6 +171,7 @@ export const customerService = {
         ecardSent: false,
         giftGiven: false,
       });
+      touched.add(created.id);
       results.imported++;
     }
     logger.info('Import finished', { year, ...results });
@@ -178,7 +187,14 @@ export const customerService = {
   async createNextYearList(opts: { fromYear: number; mode: 'copy' | 'file'; rows?: Array<ImportRow | ReviewImportRow> }) {
     const targetYear = opts.fromYear + 1;
     const { items: previous } = await customerRepository.getAll({ year: opts.fromYear, pageSize: 10000 });
-    const byEmail = new Map(previous.map((c) => [c.email.trim().toLowerCase(), c]));
+    // Khớp năm trước theo email + tên; nếu tên không khớp thì chỉ dùng email khi email đó là duy nhất.
+    const nm = (n: string) => n.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
+    const em = (e: string) => e.trim().toLowerCase();
+    const emailCount = new Map<string, number>();
+    previous.forEach((c) => emailCount.set(em(c.email), (emailCount.get(em(c.email)) ?? 0) + 1));
+    const byKey = new Map(previous.map((c) => [`${em(c.email)}|${nm(c.fullName)}`, c]));
+    const byEmail = new Map(previous.filter((c) => emailCount.get(em(c.email)) === 1).map((c) => [em(c.email), c]));
+    const lookupPrev = (r: ImportRow) => byKey.get(`${em(r.email)}|${nm(r.fullName)}`) ?? byEmail.get(em(r.email));
 
     let incoming: ImportRow[];
     let excluded = 0;
@@ -198,7 +214,7 @@ export const customerService = {
           if (type === null) { excluded++; continue; }
           row = { ...raw, greetingType: type };
         }
-        const f = fillFromPrevious(row, byEmail.get(row.email.trim().toLowerCase()));
+        const f = fillFromPrevious(row, lookupPrev(row));
         if (f.filled > 0) filled++;
         incoming.push(f.row);
       }

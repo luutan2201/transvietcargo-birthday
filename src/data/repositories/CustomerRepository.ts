@@ -73,6 +73,18 @@ export class CustomerRepository {
     return data ? customerFromRow(data as CustomerRow) : undefined;
   }
 
+  /** Tất cả khách cùng email trong 1 năm (hộp thư chung có thể có nhiều người). */
+  async findAllByEmail(email: string, year: number): Promise<Customer[]> {
+    const { data, error } = await supabase
+      .from(TABLE)
+      .select('*')
+      .ilike('email', email)
+      .eq('year', year)
+      .is('deleted_at', null);
+    if (error) throw new RepositoryError('Failed to look up customers by email', error);
+    return ((data ?? []) as CustomerRow[]).map(customerFromRow);
+  }
+
   async search(term: string, year: number): Promise<Customer[]> {
     const q = term.trim();
     let query = supabase.from(TABLE).select('*').is('deleted_at', null).eq('year', year);
