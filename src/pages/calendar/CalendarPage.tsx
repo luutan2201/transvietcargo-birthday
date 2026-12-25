@@ -20,13 +20,22 @@ export default function CalendarPage() {
   const [month, setMonth] = useState(now.getMonth() + 1); // 1-12
   const [year, setYear] = useState(now.getFullYear());
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [loadedYear, setLoadedYear] = useState<number | null>(null);
   const [stationFilter, setStationFilter] = useState<StationFilter>('ALL');
+  const cache = useRef(new Map<number, Customer[]>());
 
   useEffect(() => {
-    // Loaded once — the calendar is purely derived from customers already
-    // in the local database, so navigating between months never re-fetches.
-    customerService.list({ pageSize: 5000 }).then((r) => setCustomers(r.items));
-  }, []);
+    // Mỗi năm có danh sách khách riêng → lịch hiển thị đúng danh sách của NĂM ĐANG XEM
+    // (xem tháng 1/2027 thì dùng danh sách 2027). Đã tải năm nào thì giữ lại, đổi tháng không tải lại.
+    let cancelled = false;
+    const hit = cache.current.get(year);
+    if (hit) { setCustomers(hit); setLoadedYear(year); return; }
+    customerService.list({ year, pageSize: 5000 }).then((r) => {
+      cache.current.set(year, r.items);
+      if (!cancelled) { setCustomers(r.items); setLoadedYear(year); }
+    });
+    return () => { cancelled = true; };
+  }, [year]);
 
   const byDay = useMemo(() => {
     const map = new Map<number, Customer[]>();
@@ -84,6 +93,11 @@ export default function CalendarPage() {
         </div>
       </div>
 
+      {loadedYear === year && customers.length === 0 && (
+        <p style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 10 }}>
+          Chưa có danh sách khách của năm {year}. Vào trang Customers để tạo hoặc nhập danh sách năm này.
+        </p>
+      )}
       <div className="glass-panel" style={{ padding: 16, overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', minWidth: 980 }}>
           <thead>
