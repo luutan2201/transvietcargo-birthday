@@ -57,6 +57,7 @@ function columns(sheet: ReviewSheet, year: number): Col[] {
       { header: 'PIC', width: 7, align: 'center' },
       { header: `Tình trạng ${year}`, width: 12.6, align: 'center' },
       { header: 'Ghi chú', width: 47.7, align: 'left' },
+      { header: 'MKT đi cùng', width: 12, align: 'center' },
       { header: `Đề xuất ${next}\n(MKT)`, width: 14, align: 'center' },
       { header: `CHỐT ${next}`, width: 15, align: 'center' },
       { header: 'Ý kiến', width: 30, align: 'left' },
@@ -112,7 +113,7 @@ function addDataSheet(wb: Workbook, sheet: ReviewSheet, year: number): Worksheet
     const rowNo = FIRST_ROW + i;
     const birthday = r.birthday ? new Date(Date.UTC(2000, r.birthday.month - 1, r.birthday.day)) : null;
     const values: Array<Cell['value']> = sheet.kind === 'gift'
-      ? [r.stt, r.company, r.name, r.gender, r.position, r.email, birthday, r.gift, r.budget, r.pic, r.status, r.note, r.proposal, null, null]
+      ? [r.stt, r.company, r.name, r.gender, r.position, r.email, birthday, r.gift, r.budget, r.pic, r.status, r.note, false, r.proposal, null, null]
       : [r.stt, r.company, r.name, r.gender, r.position, r.email, birthday, r.note, r.proposal, null, null];
     values.forEach((v, c) => {
       bodyCell(ws.getCell(rowNo, c + 1), v === '' ? null : v, cols[c].align, cols[c].fmt, c >= firstChoice ? CHOICE_FILL : undefined);
@@ -127,12 +128,20 @@ function addDataSheet(wb: Workbook, sheet: ReviewSheet, year: number): Worksheet
   const L = (i: number) => colLetter(i);
   const chot = L(lastCol - 1);
   const prop = L(lastCol - 2);
-  const note = L(lastCol - 3);
+  const note = L(sheet.kind === 'gift' ? lastCol - 4 : lastCol - 3);
   const choices = sheet.kind === 'gift' ? GIFT_CHOICES : ECARD_CHOICES;
   for (let r = FIRST_ROW; r <= lim; r++) {
     ws.getCell(`${chot}${r}`).dataValidation = {
       type: 'list', allowBlank: true, showErrorMessage: false, formulae: [`"${choices.join(',')}"`],
     };
+  }
+
+  if (sheet.kind === 'gift') {
+    // Cột "MKT đi cùng": ô tick (TRUE/FALSE); Excel mới hiển thị dạng checkbox sau khi chèn.
+    const mkt = L(lastCol - 3);
+    for (let r = FIRST_ROW; r <= lim; r++) {
+      ws.getCell(`${mkt}${r}`).dataValidation = { type: 'list', allowBlank: true, showErrorMessage: false, formulae: ['"TRUE,FALSE"'] };
+    }
   }
 
   const red = { font: { color: { argb: 'FFC00000' } } };
@@ -192,7 +201,7 @@ function addSummary(wb: Workbook, model: ReviewModel, rules: string[], today: Da
     const r = 12 + i;
     const lim = FIRST_ROW + s.rows.length - 1 + HEADROOM;
     const n = quote(s.name);
-    const cols = s.kind === 'gift' ? { prop: 'M', chot: 'N', yes: 'Tặng quà' } : { prop: 'I', chot: 'J', yes: 'Gửi eCard' };
+    const cols = s.kind === 'gift' ? { prop: 'N', chot: 'O', yes: 'Tặng quà' } : { prop: 'I', chot: 'J', yes: 'Gửi eCard' };
     const total = `COUNTA(${n}!B${FIRST_ROW}:B${lim})`;
     const decided = `COUNTA(${n}!${cols.chot}${FIRST_ROW}:${cols.chot}${lim})`;
     const nameCell = ws.getCell(r, 2);
