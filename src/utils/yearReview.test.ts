@@ -131,10 +131,12 @@ describe('file Excel xuất ra', () => {
     expect(sgn.getCell('A1').value).toBe('SN KHÁCH HÀNG - SGN (GIFT VISIT)');
     expect(sgn.getCell('H4').value).toBe('Quà 2026');
     expect(sgn.getCell('K4').value).toBe('Tình trạng 2026');
-    expect(sgn.getCell('M4').value).toBe('Đề xuất 2027\n(MKT)');
-    expect(sgn.getCell('N4').value).toBe('CHỐT 2027');
-    expect(sgn.getCell('N5').dataValidation.formulae).toEqual(['"Tặng quà,Chỉ gửi eCard,Không tặng"']);
-    expect(sgn.getCell('N5').fill).toMatchObject({ fgColor: { argb: 'FFFCE4D6' } });
+    expect(sgn.getCell('M4').value).toBe('MKT đi cùng');
+    expect(sgn.getCell('N4').value).toBe('Đề xuất 2027\n(MKT)');
+    expect(sgn.getCell('O4').value).toBe('CHỐT 2027');
+    expect(sgn.getCell('M5').value).toBe(false);
+    expect(sgn.getCell('O5').dataValidation.formulae).toEqual(['"Tặng quà,Chỉ gửi eCard,Không tặng"']);
+    expect(sgn.getCell('O5').fill).toMatchObject({ fgColor: { argb: 'FFFCE4D6' } });
     expect(wb.getWorksheet('Ecard SGN')!.getCell('J5').dataValidation.formulae).toEqual(['"Gửi eCard,Chuyển sang tặng quà,Không gửi"']);
     expect(sgn.views[0]).toMatchObject({ state: 'frozen', xSplit: 4, ySplit: 4 });
   });
@@ -142,7 +144,7 @@ describe('file Excel xuất ra', () => {
     const m = buildReviewModel(LIST.map((c) => ({ ...c, year: 2027 })), 2027);
     const wb = await buildReviewWorkbook(m, DEFAULT_RULES, new Date(2027, 10, 1));
     expect(wb.getWorksheet('Tổng hợp')!.getCell('B1').value).toBe('DANH SÁCH SINH NHẬT KHÁCH HÀNG – RÀ SOÁT 2027 & CHUẨN BỊ 2028');
-    expect(wb.getWorksheet('HAN')!.getCell('N4').value).toBe('CHỐT 2028');
+    expect(wb.getWorksheet('HAN')!.getCell('O4').value).toBe('CHỐT 2028');
     expect(wb.getWorksheet('HAN')!.getCell('K4').value).toBe('Tình trạng 2027');
   });
   it('chỉ có sheet cho nhóm có dữ liệu', async () => {
@@ -152,8 +154,8 @@ describe('file Excel xuất ra', () => {
   });
   it('xuất rồi nhập lại: đọc đúng CHỐT, năm, trạm và loại khách', async () => {
     const wb = await buildReviewWorkbook(model, DEFAULT_RULES, new Date());
-    wb.getWorksheet('SGN')!.getCell('N5').value = 'Chỉ gửi eCard'; // Lê Long Phụng: sếp chuyển sang eCard
-    wb.getWorksheet('SGN')!.getCell('N6').value = 'Tặng quà'; // Thủy: chốt tặng
+    wb.getWorksheet('SGN')!.getCell('O5').value = 'Chỉ gửi eCard'; // Lê Long Phụng: sếp chuyển sang eCard
+    wb.getWorksheet('SGN')!.getCell('O6').value = 'Tặng quà'; // Thủy: chốt tặng
     wb.getWorksheet('Ecard SGN')!.getCell('J5').value = 'Chuyển sang tặng quà';
     wb.getWorksheet('Ecard SGN')!.getCell('J6').value = 'Không gửi';
     const buf = (await wb.xlsx.writeBuffer()) as ArrayBuffer;
