@@ -48,6 +48,7 @@ create table if not exists public.customers (
   gift_budget numeric,
   gift_link text,
   pic text,
+  department text not null default 'COM' check (department in ('COM','OPS')),
   ecard_sent boolean not null default false,
   gift_given boolean not null default false,
   notes text,

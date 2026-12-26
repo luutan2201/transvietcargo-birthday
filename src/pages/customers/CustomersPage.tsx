@@ -1,12 +1,13 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import type { Customer, GreetingType, Station } from '../../types/entities';
+import type { Customer, Department, GreetingType, Station } from '../../types/entities';
 import { customerService, currentRealYear } from '../../services/customer/customerService';
 import { CustomerFormModal } from '../../components/customer/CustomerFormModal';
 import { CustomerImportModal } from '../../components/customer/CustomerImportModal';
 import { GiftPhotoModal } from '../../components/customer/GiftPhotoModal';
 import { ExportYearModal } from '../../components/customer/ExportYearModal';
 import { NextYearModal } from '../../components/customer/NextYearModal';
+import { DepartmentBadge } from '../../components/common/DepartmentBadge';
 import { normalizeExternalUrl } from '../../utils/url';
 import { useAuth } from '../../hooks/useAuth';
 import { hasPermission } from '../../services/auth/permissions';
@@ -45,6 +46,7 @@ export default function CustomersPage() {
   const [birthMonth, setBirthMonth] = useState(0);
   const [station, setStation] = useState<Station | ''>('');
   const [greetingType, setGreetingType] = useState<GreetingType | ''>('');
+  const [department, setDepartment] = useState<Department | ''>('');
   const [pendingOnly, setPendingOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Customer | null | undefined>(undefined);
@@ -91,9 +93,10 @@ export default function CustomersPage() {
     } else {
       results = (await customerService.list({ pageSize: 1000, year: selectedYear })).items;
     }
+    if (department) results = results.filter((c) => (c.department ?? 'COM') === department);
     setCustomers(sortByBirthday(results));
     if (!silent) setLoading(false);
-  }, [search, birthMonth, station, greetingType, pendingOnly, focusedCustomerId, selectedYear]);
+  }, [search, birthMonth, station, department, greetingType, pendingOnly, focusedCustomerId, selectedYear]);
 
   useEffect(() => {
     const t = setTimeout(() => reload(), 250); // debounce
@@ -172,6 +175,11 @@ export default function CustomersPage() {
             <option value="DAD">DAD</option>
             <option value="HAN">HAN</option>
           </select>
+          <select value={department} onChange={(e) => setDepartment(e.target.value as Department | '')} style={selectStyle}>
+            <option value="">All departments</option>
+            <option value="COM">COM</option>
+            <option value="OPS">OPS</option>
+          </select>
           <select value={greetingType} onChange={(e) => setGreetingType(e.target.value as GreetingType | '')} style={selectStyle}>
             <option value="">All greeting types</option>
             <option value="ecard_only">eCard only</option>
@@ -191,17 +199,18 @@ export default function CustomersPage() {
           <colgroup>
             <col style={{ width: '8%' }} />
             <col style={{ width: '10%' }} />
-            <col style={{ width: '4%' }} />
-            <col style={{ width: '7%' }} />
-            <col style={{ width: '10%' }} />
-            <col style={{ width: '5%' }} />
-            <col style={{ width: '5%' }} />
+            <col style={{ width: '3%' }} />
             <col style={{ width: '7%' }} />
             <col style={{ width: '9%' }} />
             <col style={{ width: '5%' }} />
-            <col style={{ width: '4%' }} />
+            <col style={{ width: '5%' }} />
+            <col style={{ width: '5%' }} />
+            <col style={{ width: '7%' }} />
             <col style={{ width: '8%' }} />
             <col style={{ width: '5%' }} />
+            <col style={{ width: '4%' }} />
+            <col style={{ width: '7%' }} />
+            <col style={{ width: '4%' }} />
             <col style={{ width: '4%' }} />
             <col style={{ width: '4%' }} />
             <col style={{ width: '5%' }} />
@@ -215,6 +224,7 @@ export default function CustomersPage() {
               <th style={th}>Email</th>
               <th style={th}>Birthday</th>
               <th style={th}>Station</th>
+              <th style={th}>Dept</th>
               <th style={th}>Type</th>
               <th style={th}>Gift suggestion</th>
               <th style={th}>Budget</th>
@@ -228,9 +238,9 @@ export default function CustomersPage() {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td style={td} colSpan={16}>Loading…</td></tr>
+              <tr><td style={td} colSpan={17}>Loading…</td></tr>
             ) : customers.length === 0 ? (
-              <tr><td style={td} colSpan={16}>No customers found.</td></tr>
+              <tr><td style={td} colSpan={17}>No customers found.</td></tr>
             ) : (
               customers.map((c) => (
                 <tr
@@ -247,6 +257,7 @@ export default function CustomersPage() {
                   <td style={ellipsisTd} title={c.email}>{c.email}</td>
                   <td style={td}>{c.birthDate ? formatBirthday(c.birthDate) : '—'}</td>
                   <td style={td}><StationBadge station={c.station} /></td>
+                  <td style={td}><DepartmentBadge department={c.department} /></td>
                   <td style={td}>{c.greetingType === 'gift_visit' ? '🎁 Gift' : '💌 eCard'}</td>
                   <td style={ellipsisTd} title={c.giftSuggestion}>
                     {c.greetingType === 'gift_visit' ? (c.giftSuggestion || '—') : ''}

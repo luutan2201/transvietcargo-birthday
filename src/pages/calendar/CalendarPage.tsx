@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { Customer, Station } from '../../types/entities';
+import type { Customer, Department, Station } from '../../types/entities';
+import { DepartmentBadge, DEPARTMENT_COLORS } from '../../components/common/DepartmentBadge';
 import { customerService } from '../../services/customer/customerService';
 
 const MONTH_NAMES = [
@@ -13,6 +14,7 @@ const ECARD_COLOR = '#F5A623';
 const GIFT_COLOR = '#E53E3E';
 
 type StationFilter = 'ALL' | Station;
+type DepartmentFilter = 'ALL' | Department;
 
 export default function CalendarPage() {
   const navigate = useNavigate();
@@ -22,6 +24,7 @@ export default function CalendarPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loadedYear, setLoadedYear] = useState<number | null>(null);
   const [stationFilter, setStationFilter] = useState<StationFilter>('ALL');
+  const [departmentFilter, setDepartmentFilter] = useState<DepartmentFilter>('ALL');
   const cache = useRef(new Map<number, Customer[]>());
 
   useEffect(() => {
@@ -42,13 +45,14 @@ export default function CalendarPage() {
     for (const c of customers) {
       if (!c.birthDate) continue;
       if (stationFilter !== 'ALL' && c.station !== stationFilter) continue;
+      if (departmentFilter !== 'ALL' && (c.department ?? 'COM') !== departmentFilter) continue;
       const [, m, d] = c.birthDate.split('-').map(Number);
       if (m !== month) continue;
       if (!map.has(d)) map.set(d, []);
       map.get(d)!.push(c);
     }
     return map;
-  }, [customers, month, stationFilter]);
+  }, [customers, month, stationFilter, departmentFilter]);
 
   const weeks = useMemo(() => buildMonthGrid(year, month), [year, month]);
 
@@ -90,6 +94,10 @@ export default function CalendarPage() {
           <StationButton active={stationFilter === 'SGN'} onClick={() => setStationFilter('SGN')}>SGN</StationButton>
           <StationButton active={stationFilter === 'DAD'} onClick={() => setStationFilter('DAD')}>DAD</StationButton>
           <StationButton active={stationFilter === 'HAN'} onClick={() => setStationFilter('HAN')}>HAN</StationButton>
+          <span style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '0 4px 0 14px' }}>Department:</span>
+          <StationButton active={departmentFilter === 'ALL'} onClick={() => setDepartmentFilter('ALL')}>Tất cả</StationButton>
+          <StationButton active={departmentFilter === 'COM'} onClick={() => setDepartmentFilter('COM')}>COM</StationButton>
+          <StationButton active={departmentFilter === 'OPS'} onClick={() => setDepartmentFilter('OPS')}>OPS</StationButton>
         </div>
       </div>
 
@@ -159,6 +167,7 @@ function CustomerChip({ customer, color, showStation, onClick }: CustomerChipPro
   const nameRef = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState(false);
   const meta = [customer.company, showStation ? customer.station : undefined].filter(Boolean).join(' · ');
+  const dept: Department = customer.department ?? 'COM';
 
   useLayoutEffect(() => {
     const el = nameRef.current;
@@ -173,7 +182,7 @@ function CustomerChip({ customer, color, showStation, onClick }: CustomerChipPro
 
   return (
     <div
-      title={`${customer.fullName} — ${customer.company ?? ''} (${customer.station}) — bấm để xem chi tiết`}
+      title={`${customer.fullName} — ${customer.company ?? ''} (${customer.station}) — ${dept} — bấm để xem chi tiết`}
       onClick={onClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -181,13 +190,17 @@ function CustomerChip({ customer, color, showStation, onClick }: CustomerChipPro
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4,
         background: hovered ? 'rgba(20,126,147,0.10)' : '#fff', borderRadius: 12, padding: '9px 8px',
         width: '100%', textAlign: 'center', cursor: 'pointer', boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+        borderLeft: `5px solid ${DEPARTMENT_COLORS[dept].accent}`,
       }}
     >
       <div ref={nameRef} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontWeight: 600, letterSpacing: '-0.3px', lineHeight: 1.25, whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden' }}>
         <Dot color={color} size={14} />
         <span>{shortName(customer.fullName)}</span>
       </div>
-      {meta && <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-muted)', lineHeight: 1.25 }}>{meta}</div>}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <DepartmentBadge department={dept} small />
+        {meta && <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-muted)', lineHeight: 1.25 }}>{meta}</span>}
+      </div>
     </div>
   );
 }

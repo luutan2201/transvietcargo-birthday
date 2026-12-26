@@ -75,6 +75,7 @@ export const customerService = {
     giftBudget?: number;
     giftLink?: string;
     pic?: string;
+    department?: Customer['department'];
     year?: number;
   }) {
     const year = input.year ?? currentRealYear();
@@ -99,6 +100,7 @@ export const customerService = {
       giftBudget: input.greetingType === 'gift_visit' ? input.giftBudget : undefined,
       giftLink: input.greetingType === 'gift_visit' ? input.giftLink : undefined,
       pic: input.pic,
+      department: input.department ?? 'COM',
       ecardSent: false,
       giftGiven: false,
     });
@@ -145,6 +147,7 @@ export const customerService = {
           giftBudget: greetingType === 'gift_visit' ? (row.giftBudget ?? existing.giftBudget) : undefined,
           giftLink: greetingType === 'gift_visit' ? (row.giftLink ?? existing.giftLink) : undefined,
           pic: row.pic ?? existing.pic,
+          department: row.department ?? existing.department,
         });
         results.updated++;
         continue;
@@ -168,6 +171,7 @@ export const customerService = {
         giftBudget: greetingType === 'gift_visit' ? row.giftBudget : undefined,
         giftLink: greetingType === 'gift_visit' ? row.giftLink : undefined,
         pic: row.pic,
+        department: row.department ?? 'COM',
         ecardSent: false,
         giftGiven: false,
       });

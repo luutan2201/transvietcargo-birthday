@@ -192,6 +192,7 @@ export function fillFromPrevious(row: ImportRow, prev: Customer | undefined): { 
     birthDate: pick(row.birthDate, prev.birthDate),
     station: row.station ?? prev.station,
     pic: pick(row.pic, prev.pic),
+    department: row.department ?? prev.department,
     giftSuggestion: pick(row.giftSuggestion, prev.giftSuggestion),
     giftBudget: row.giftBudget ?? (prev.giftBudget !== undefined ? (filled++, prev.giftBudget) : undefined),
     giftLink: pick(row.giftLink, prev.giftLink),
@@ -214,6 +215,7 @@ export function customerToImportRow(c: Customer): ImportRow {
     giftBudget: c.giftBudget,
     giftLink: c.giftLink,
     pic: c.pic,
+    department: c.department,
   };
 }
 

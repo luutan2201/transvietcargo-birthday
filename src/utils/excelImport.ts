@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import type { Customer, GreetingType, Station } from '../types/entities';
+import type { Customer, Department, GreetingType, Station } from '../types/entities';
 import { normalizeExternalUrl } from './url';
 
 export interface ImportRow {
@@ -15,6 +15,7 @@ export interface ImportRow {
   giftBudget?: number;
   giftLink?: string;
   pic?: string;
+  department?: Department;
   /** Raw, unparsed Birthday cell value — kept for the import preview so
    * users can see exactly what was in the source cell vs. what was parsed. */
   rawBirthday?: string;
@@ -37,6 +38,7 @@ const COLUMN_ALIASES: Record<string, string[]> = {
   giftSuggestion: ['gift suggestion', 'gift', 'gợi ý quà', 'goi y qua'],
   giftBudget: ['budget', 'ngân sách', 'ngan sach'],
   giftLink: ['link', 'url', 'gift link', 'link quà', 'link qua', 'đường dẫn', 'duong dan'],
+  department: ['department', 'dept', 'phòng ban', 'phong ban', 'bộ phận', 'bo phan'],
   pic: ['pic', 'sales', 'sale phụ trách', 'sale phu trach', 'nhân viên sale', 'nhan vien sale'],
 };
 
@@ -178,9 +180,19 @@ export async function parseCustomerFile(file: File): Promise<ImportResult> {
       giftBudget: parseBudget(normalized.giftBudget),
       giftLink: normalizeExternalUrl(normalized.giftLink ? String(normalized.giftLink) : undefined),
       pic: normalized.pic ? String(normalized.pic) : undefined,
+      department: mapDepartment(normalized.department),
       rawBirthday: normalized.birthDate !== undefined && normalized.birthDate !== '' ? String(normalized.birthDate) : undefined,
     });
   });
 
   return { valid, errors };
+}
+
+/** COM / Sales / Commercial → COM; OPS / Operation(s) → OPS; ô trống hoặc giá trị lạ → undefined (giữ nguyên giá trị cũ). */
+export function mapDepartment(v: unknown): Department | undefined {
+  const s = String(v ?? '').trim().toLowerCase();
+  if (!s) return undefined;
+  if (s.startsWith('ops') || s.startsWith('operation')) return 'OPS';
+  if (s === 'com' || s.startsWith('commercial') || s.startsWith('sales') || s === 'sale') return 'COM';
+  return undefined;
 }

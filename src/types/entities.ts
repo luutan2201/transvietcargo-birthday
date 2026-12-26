@@ -15,6 +15,8 @@ export type TemplateCategory =
 /** ecard_only: chỉ gửi email chúc mừng. gift_visit: gửi email + tặng quà trực tiếp. */
 export type GreetingType = 'ecard_only' | 'gift_visit';
 export type Station = 'SGN' | 'DAD' | 'HAN';
+/** Phòng ban phụ trách khách: COM (Commercial/Sales) hoặc OPS (Operations). */
+export type Department = 'COM' | 'OPS';
 
 interface BaseEntity {
   id: string;
@@ -51,6 +53,8 @@ export interface Customer extends BaseEntity {
   /** Sales team member in charge of this customer — lets Admin coordinate
    * directly with the right person about gift matters. */
   pic?: string;
+  /** Phòng ban phụ trách khách này (COM hoặc OPS). Không có giá trị → hiểu là COM. */
+  department?: Department;
   /** Marked true once the eCard/email has been sent for the current campaign cycle. */
   ecardSent: boolean;
   /** Marked true once the physical gift has been delivered. Only relevant for gift_visit customers. */

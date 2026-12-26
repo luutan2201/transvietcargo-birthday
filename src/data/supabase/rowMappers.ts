@@ -24,6 +24,7 @@ export interface CustomerRow {
   gift_budget: number | null;
   gift_link: string | null;
   pic: string | null;
+  department: string | null;
   ecard_sent: boolean;
   gift_given: boolean;
   notes: string | null;
@@ -53,6 +54,7 @@ export function customerFromRow(r: CustomerRow): Customer {
     giftBudget: r.gift_budget ?? undefined,
     giftLink: r.gift_link || undefined,
     pic: r.pic ?? undefined,
+    department: r.department === 'OPS' ? 'OPS' : 'COM',
     ecardSent: r.ecard_sent,
     giftGiven: r.gift_given,
     notes: r.notes ?? undefined,
@@ -82,6 +84,7 @@ export function customerToRow(c: Partial<Customer>): Partial<CustomerRow> {
   if (c.giftBudget !== undefined) row.gift_budget = c.giftBudget ?? null;
   if (c.giftLink !== undefined) row.gift_link = c.giftLink || null;
   if (c.pic !== undefined) row.pic = c.pic || null;
+  if (c.department !== undefined) row.department = c.department;
   if (c.ecardSent !== undefined) row.ecard_sent = c.ecardSent;
   if (c.giftGiven !== undefined) row.gift_given = c.giftGiven;
   if (c.notes !== undefined) row.notes = c.notes ?? null;

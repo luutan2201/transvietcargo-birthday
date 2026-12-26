@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import type { Customer, GreetingType, Station } from '../../types/entities';
+import type { Customer, Department, GreetingType, Station } from '../../types/entities';
 import { customerService } from '../../services/customer/customerService';
 import { normalizeExternalUrl } from '../../utils/url';
 
@@ -22,6 +22,7 @@ export function CustomerFormModal({ customer, year, onClose, onSaved }: Props) {
   const [birthDate, setBirthDate] = useState(customer?.birthDate ?? '');
   const [greetingType, setGreetingType] = useState<GreetingType>(customer?.greetingType ?? 'ecard_only');
   const [station, setStation] = useState<Station>(customer?.station ?? 'SGN');
+  const [department, setDepartment] = useState<Department>(customer?.department ?? 'COM');
   const [giftSuggestion, setGiftSuggestion] = useState(customer?.giftSuggestion ?? '');
   const [giftBudget, setGiftBudget] = useState(customer?.giftBudget !== undefined ? String(customer.giftBudget) : '');
   const [giftLink, setGiftLink] = useState(customer?.giftLink ?? '');
@@ -55,6 +56,7 @@ export function CustomerFormModal({ customer, year, onClose, onSaved }: Props) {
           birthDate: birthDate || undefined,
           greetingType,
           station,
+          department,
           giftSuggestion: greetingType === 'gift_visit' ? giftSuggestion : undefined,
           giftBudget: greetingType === 'gift_visit' && giftBudget ? Number(giftBudget) : undefined,
           giftLink: greetingType === 'gift_visit' ? (safeLink ?? '') : undefined,
@@ -72,6 +74,7 @@ export function CustomerFormModal({ customer, year, onClose, onSaved }: Props) {
           birthDate: birthDate || undefined,
           greetingType,
           station,
+          department,
           giftSuggestion,
           giftBudget: giftBudget ? Number(giftBudget) : undefined,
           giftLink: safeLink,
@@ -113,6 +116,13 @@ export function CustomerFormModal({ customer, year, onClose, onSaved }: Props) {
               <option value="SGN">SGN</option>
               <option value="DAD">DAD</option>
               <option value="HAN">HAN</option>
+            </select>
+          </Field>
+
+          <Field label="Department (phòng ban phụ trách)">
+            <select value={department} onChange={(e) => setDepartment(e.target.value as Department)} style={inputStyle}>
+              <option value="COM">COM</option>
+              <option value="OPS">OPS</option>
             </select>
           </Field>
 

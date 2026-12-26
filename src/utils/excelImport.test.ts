@@ -88,3 +88,15 @@ describe('parseCustomerFile — Link and PIC columns', () => {
     expect(result.valid[0].pic).toBe('Sale One');
   });
 });
+
+describe('mapDepartment', () => {
+  it('maps COM/Sales to COM and OPS/Operations to OPS', async () => {
+    const { mapDepartment } = await import('./excelImport');
+    expect(mapDepartment('COM')).toBe('COM');
+    expect(mapDepartment('Sales')).toBe('COM');
+    expect(mapDepartment(' ops ')).toBe('OPS');
+    expect(mapDepartment('Operations')).toBe('OPS');
+    expect(mapDepartment('')).toBeUndefined();
+    expect(mapDepartment('khác')).toBeUndefined();
+  });
+});
