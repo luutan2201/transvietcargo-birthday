@@ -1,19 +1,42 @@
 import { useEffect, useState } from 'react';
-import type { Profile, UserRole } from '../../types/entities';
-import { authService } from '../../services/auth/authService';
+import type { Department, Profile, UserRole } from '../../types/entities';
+import { authService, DEFAULT_PASSWORD } from '../../services/auth/authService';
 import { useAuth } from '../../hooks/useAuth';
+
+/** The role dropdown mixes role + department so MKT picks exactly the
+ * names used in the team: MKT, Admin, Staff, Manager COM, Manager OPS. */
+type RoleOption = 'mkt' | 'hr' | 'staff' | 'mgr_COM' | 'mgr_OPS';
+
+const ROLE_OPTIONS: Array<{ value: RoleOption; label: string; help: string }> = [
+  { value: 'mkt', label: 'MKT', help: 'Toàn quyền: sửa mọi thứ, gửi eCard/Email, quản lý kho quà, tạo tài khoản, duyệt mọi yêu cầu.' },
+  { value: 'hr', label: 'Admin', help: 'Hành chính nhân sự (đặt quà): chỉ xem khách, tải ảnh thực tế của quà và chỉnh sửa trong tab Quản lý quà tặng. Không sửa được thông tin khách.' },
+  { value: 'staff', label: 'Staff', help: 'Nhân viên Sales hoặc OPS: chỉ xem. Muốn chỉnh sửa phải đề xuất để Manager của team duyệt.' },
+  { value: 'mgr_COM', label: 'Manager COM', help: 'Quản lý toàn bộ danh sách COM: sửa thông tin khách COM, chọn quà, xử lý yêu cầu chỉnh sửa của team COM.' },
+  { value: 'mgr_OPS', label: 'Manager OPS', help: 'Giống Manager COM nhưng cho team OPS.' },
+];
+
+function toOption(p: Pick<Profile, 'role' | 'department'>): RoleOption {
+  if (p.role === 'manager') return p.department === 'OPS' ? 'mgr_OPS' : 'mgr_COM';
+  return p.role;
+}
+
+function fromOption(o: RoleOption): { role: UserRole; department?: Department } {
+  if (o === 'mgr_COM') return { role: 'manager', department: 'COM' };
+  if (o === 'mgr_OPS') return { role: 'manager', department: 'OPS' };
+  return { role: o };
+}
 
 export default function AdminPage() {
   const { session } = useAuth();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [email, setEmail] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [password, setPassword] = useState('');
-  const [role, setRole] = useState<UserRole>('user');
+  const [option, setOption] = useState<RoleOption>('staff');
+  const [department, setDepartment] = useState<Department>('COM');
+  const [pic, setPic] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const [resettingId, setResettingId] = useState<string | null>(null);
-  const [newPassword, setNewPassword] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
 
   async function reload() {
@@ -23,10 +46,20 @@ export default function AdminPage() {
 
   async function handleCreateUser() {
     setError(null);
+    setNotice(null);
+    if (!displayName.trim() || !email.trim()) { setError('Cần nhập tên hiển thị và email.'); return; }
     setCreating(true);
     try {
-      await authService.createUser({ email, password, displayName, role });
-      setEmail(''); setDisplayName(''); setPassword('');
+      const { role, department: roleDept } = fromOption(option);
+      await authService.createUser({
+        email: email.trim(),
+        displayName: displayName.trim(),
+        role,
+        department: role === 'staff' ? department : roleDept,
+        pic,
+      });
+      setNotice(`Đã tạo tài khoản ${email.trim()}. Mật khẩu mặc định: ${DEFAULT_PASSWORD}`);
+      setEmail(''); setDisplayName(''); setPic('');
       reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create user');
@@ -35,18 +68,23 @@ export default function AdminPage() {
     }
   }
 
-  async function handleRoleChange(id: string, newRole: UserRole) {
-    await authService.updateRole(id, newRole);
-    reload();
-  }
-
-  async function handleResetPassword(userId: string) {
+  async function handleAccessChange(p: Profile, next: { role: UserRole; department?: Department; pic?: string }) {
     setActionError(null);
     try {
-      await authService.resetPassword(userId, newPassword);
-      setResettingId(null);
-      setNewPassword('');
-      alert('Đã đặt mật khẩu mới thành công.');
+      await authService.updateAccess(p.id, next);
+      reload();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Không cập nhật được');
+    }
+  }
+
+  async function handleResetPassword(p: Profile) {
+    if (!confirm(`Reset mật khẩu của "${p.displayName}" về ${DEFAULT_PASSWORD}?`)) return;
+    setActionError(null);
+    setNotice(null);
+    try {
+      await authService.resetPasswordToDefault(p.id);
+      setNotice(`Đã reset mật khẩu của ${p.displayName} về ${DEFAULT_PASSWORD}.`);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to reset password');
     }
@@ -63,42 +101,48 @@ export default function AdminPage() {
     }
   }
 
+  const help = ROLE_OPTIONS.find((o) => o.value === option)?.help;
+
   return (
     <div>
-      <h1>Admin Panel</h1>
+      <h1>Tài khoản</h1>
 
       <div className="glass-panel" style={{ padding: 22, marginBottom: 18 }}>
-        <h3 style={{ marginBottom: 12 }}>Cấp tài khoản cho nhân viên</h3>
-        <p style={{ fontSize: 13, marginBottom: 12 }}>Người được cấp chỉ cần đăng nhập bằng email + mật khẩu này — không cần tự đăng ký.</p>
+        <h3 style={{ marginBottom: 12 }}>Tạo tài khoản mới</h3>
+        <p style={{ fontSize: 13, marginBottom: 12 }}>
+          Tài khoản mới có mật khẩu mặc định <strong>{DEFAULT_PASSWORD}</strong>. Người dùng đăng nhập bằng email này, không cần tự đăng ký.
+        </p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <input placeholder="Tên hiển thị" value={displayName} onChange={(e) => setDisplayName(e.target.value)} style={inputStyle} />
-          <input placeholder="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} style={inputStyle} />
-          <input placeholder="Mật khẩu (tối thiểu 8 ký tự)" type="password" value={password} onChange={(e) => setPassword(e.target.value)} style={inputStyle} />
-          <select value={role} onChange={(e) => setRole(e.target.value as UserRole)} style={inputStyle}>
-            <option value="user">User (chỉ xem)</option>
-            <option value="manager">Manager (xem + chỉnh sửa)</option>
-            <option value="admin">Admin (toàn quyền)</option>
+          <input placeholder="Họ tên" value={displayName} onChange={(e) => setDisplayName(e.target.value)} style={inputStyle} />
+          <input placeholder="Email đăng nhập" type="email" value={email} onChange={(e) => setEmail(e.target.value)} style={inputStyle} />
+          <select value={option} onChange={(e) => setOption(e.target.value as RoleOption)} style={inputStyle} aria-label="Role">
+            {ROLE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
-          <button onClick={handleCreateUser} disabled={creating} style={{ padding: '10px 16px', border: 'none', borderRadius: 10, background: 'var(--color-primary)', color: '#fff', cursor: 'pointer' }}>
+          {option === 'staff' && (
+            <>
+              <select value={department} onChange={(e) => setDepartment(e.target.value as Department)} style={{ ...inputStyle, minWidth: 110 }} aria-label="Department">
+                <option value="COM">COM</option>
+                <option value="OPS">OPS</option>
+              </select>
+              <input placeholder="Mã PIC (VD: HTH)" value={pic} onChange={(e) => setPic(e.target.value)} style={{ ...inputStyle, minWidth: 140 }} />
+            </>
+          )}
+          <button onClick={handleCreateUser} disabled={creating} style={primaryBtn}>
             {creating ? 'Đang tạo…' : 'Tạo tài khoản'}
           </button>
         </div>
+        {help && <p style={{ fontSize: 13, margin: '10px 0 0', color: 'var(--text-secondary)' }}>{help}</p>}
         {error && <p style={{ color: 'var(--color-danger)', fontSize: 14 }}>{error}</p>}
       </div>
 
-      <div className="glass-panel" style={{ padding: 22, marginBottom: 12, fontSize: 13, color: 'var(--text-secondary)' }}>
-        <strong style={{ color: 'var(--text-main)' }}>Phân quyền:</strong>{' '}
-        <strong>Admin</strong> — toàn quyền (tạo/sửa/xoá tài khoản, cài đặt hệ thống).{' '}
-        <strong>Manager</strong> — xem và chỉnh sửa dữ liệu (khách hàng, template, tạo email/thiệp) nhưng không truy cập được mục Admin.{' '}
-        <strong>User</strong> — chỉ xem, không chỉnh sửa/tạo/xoá được gì.
-      </div>
+      {notice && <p style={{ color: '#1d6b3f', fontSize: 14, marginBottom: 8 }}>{notice}</p>}
       {actionError && <p style={{ color: 'var(--color-danger)', fontSize: 14, marginBottom: 8 }}>{actionError}</p>}
 
-      <div className="glass-panel" style={{ padding: 0 }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15 }}>
+      <div className="glass-panel" style={{ padding: 0, overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15, minWidth: 760 }}>
           <thead>
             <tr style={{ background: 'rgba(20,126,147,0.06)', textAlign: 'left' }}>
-              <th style={th}>Tên</th><th style={th}>Email</th><th style={th}>Vai trò</th><th style={th}></th>
+              <th style={th}>Tên</th><th style={th}>Email</th><th style={th}>Role</th><th style={th}>Department / PIC</th><th style={th}></th>
             </tr>
           </thead>
           <tbody>
@@ -107,36 +151,67 @@ export default function AdminPage() {
                 <td style={td}>{p.displayName}</td>
                 <td style={td}>{p.email}</td>
                 <td style={td}>
-                  <select value={p.role} onChange={(e) => handleRoleChange(p.id, e.target.value as UserRole)} style={{ padding: 6 }}>
-                    <option value="user">User</option>
-                    <option value="manager">Manager</option>
-                    <option value="admin">Admin</option>
+                  <select
+                    value={toOption(p)}
+                    onChange={(e) => {
+                      const next = fromOption(e.target.value as RoleOption);
+                      const needsDept = next.role === 'staff';
+                      handleAccessChange(p, { ...next, department: needsDept ? p.department ?? 'COM' : next.department, pic: p.pic });
+                    }}
+                    disabled={p.id === session?.id}
+                    title={p.id === session?.id ? 'Không tự đổi role của chính mình' : undefined}
+                    style={{ padding: 6 }}
+                  >
+                    {ROLE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
                 </td>
                 <td style={td}>
-                  <button onClick={() => { setResettingId(resettingId === p.id ? null : p.id); setNewPassword(''); setActionError(null); }} style={linkBtn}>
-                    Đổi mật khẩu
-                  </button>
+                  {p.role === 'staff' ? (
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <select
+                        value={p.department ?? 'COM'}
+                        onChange={(e) => handleAccessChange(p, { role: 'staff', department: e.target.value as Department, pic: p.pic })}
+                        style={{ padding: 6 }}
+                        aria-label="Department"
+                      >
+                        <option value="COM">COM</option>
+                        <option value="OPS">OPS</option>
+                      </select>
+                      <input
+                        key={p.id + (p.pic ?? '')}
+                        defaultValue={p.pic ?? ''}
+                        placeholder="Mã PIC"
+                        onBlur={(e) => { if (e.target.value.trim() !== (p.pic ?? '')) handleAccessChange(p, { role: 'staff', department: p.department, pic: e.target.value }); }}
+                        style={{ padding: 6, width: 110 }}
+                      />
+                    </div>
+                  ) : p.role === 'manager' ? p.department : '—'}
+                </td>
+                <td style={td}>
+                  <button onClick={() => handleResetPassword(p)} style={linkBtn}>Reset mật khẩu</button>
                   {p.id !== session?.id && (
                     <button onClick={() => handleDeleteUser(p.id, p.displayName)} style={{ ...linkBtn, color: 'var(--color-danger)' }}>
                       Xoá
                     </button>
                   )}
-                  {resettingId === p.id && (
-                    <div style={{ marginTop: 8, display: 'flex', gap: 6, alignItems: 'center' }}>
-                      <input
-                        type="password"
-                        placeholder="Mật khẩu mới (≥ 8 ký tự)"
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        style={{ padding: 6, fontSize: 13 }}
-                      />
-                      <button onClick={() => handleResetPassword(p.id)} style={{ padding: '6px 12px', border: 'none', borderRadius: 8, background: 'var(--color-primary)', color: '#fff', cursor: 'pointer', fontSize: 13 }}>
-                        Lưu
-                      </button>
-                    </div>
-                  )}
                 </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="glass-panel" style={{ padding: 0, marginTop: 18, overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, minWidth: 640 }}>
+          <thead>
+            <tr style={{ background: 'rgba(20,126,147,0.06)', textAlign: 'left' }}>
+              <th style={th}>Quyền</th><th style={th}>MKT</th><th style={th}>Admin</th><th style={th}>Manager</th><th style={th}>Staff</th>
+            </tr>
+          </thead>
+          <tbody>
+            {MATRIX.map((row) => (
+              <tr key={row[0]} style={{ borderTop: '1px solid #eee' }}>
+                {row.map((cell, i) => <td key={i} style={{ ...td, fontWeight: i === 0 ? 600 : 400 }}>{cell}</td>)}
               </tr>
             ))}
           </tbody>
@@ -146,7 +221,19 @@ export default function AdminPage() {
   );
 }
 
+const MATRIX: string[][] = [
+  ['Xem toàn bộ khách', '✓', '✓', '✓', '✓'],
+  ['Sửa thông tin khách', '✓ tất cả', '—', '✓ team mình', 'Đề xuất, chờ duyệt'],
+  ['Chọn quà từ kho', '✓', '—', '✓ team mình', 'Đề xuất, chờ duyệt'],
+  ['Tải ảnh thực tế của quà', '✓', '✓', '✓ team mình', '—'],
+  ['Sửa kho quà', '✓', '✓', '—', '—'],
+  ['Gửi eCard / Email', '✓', '—', '—', '—'],
+  ['Duyệt yêu cầu chỉnh sửa', '✓ tất cả', '—', '✓ team mình', '—'],
+  ['Tạo tài khoản', '✓', '—', '—', '—'],
+];
+
 const th: React.CSSProperties = { padding: '10px 14px', fontWeight: 600 };
 const td: React.CSSProperties = { padding: '10px 14px', verticalAlign: 'top' };
 const inputStyle: React.CSSProperties = { minWidth: 160 };
+const primaryBtn: React.CSSProperties = { padding: '10px 16px', border: 'none', borderRadius: 10, background: 'var(--color-primary)', color: '#fff', cursor: 'pointer' };
 const linkBtn: React.CSSProperties = { background: 'none', border: 'none', color: 'var(--color-primary)', cursor: 'pointer', fontSize: 13, marginRight: 12, padding: 0 };

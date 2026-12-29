@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Customer, GiftPhoto } from '../../types/entities';
 import { giftPhotoService } from '../../services/gift/giftPhotoService';
+import { useAuth } from '../../hooks/useAuth';
+import { canUploadGiftPhoto } from '../../services/auth/permissions';
 
 interface Props {
   customer: Customer;
@@ -8,6 +10,8 @@ interface Props {
 }
 
 export function GiftPhotoModal({ customer, onClose }: Props) {
+  const { session } = useAuth();
+  const canUpload = canUploadGiftPhoto(session, customer);
   const [photos, setPhotos] = useState<GiftPhoto[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -64,14 +68,14 @@ export function GiftPhotoModal({ customer, onClose }: Props) {
         </div>
         <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 20 }}>{customer.company ?? '—'} · {customer.station}</p>
 
-        <div style={{ marginBottom: 24, padding: 16, background: 'rgba(20,126,147,0.05)', borderRadius: 12 }}>
+        {canUpload && <div style={{ marginBottom: 24, padding: 16, background: 'rgba(20,126,147,0.05)', borderRadius: 12 }}>
           <label style={{ fontSize: 14, fontWeight: 600, display: 'block', marginBottom: 8 }}>
             Upload ảnh quà tặng năm {currentYear}
           </label>
           <input type="file" accept="image/*" onChange={handleUpload} disabled={uploading} />
           {uploading && <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 6 }}>Đang nén và tải ảnh lên…</p>}
           {error && <p style={{ fontSize: 13, color: 'var(--color-danger)', marginTop: 6 }}>{error}</p>}
-        </div>
+        </div>}
 
         {loading ? (
           <p style={{ color: 'var(--text-muted)' }}>Đang tải…</p>
@@ -94,9 +98,11 @@ export function GiftPhotoModal({ customer, onClose }: Props) {
                       <button onClick={() => setLightboxUrl(urls[p.id])} style={{ fontSize: 13, color: 'var(--color-secondary)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
                         Xem lớn
                       </button>
-                      <button onClick={() => handleDelete(p)} style={{ fontSize: 13, color: 'var(--color-danger)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-                        Xoá
-                      </button>
+                      {canUpload && (
+                        <button onClick={() => handleDelete(p)} style={{ fontSize: 13, color: 'var(--color-danger)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+                          Xoá
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}

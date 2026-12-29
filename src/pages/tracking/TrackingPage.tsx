@@ -42,7 +42,7 @@ export default function TrackingPage() {
   const props: TabProps | null = data && {
     data,
     canManage: hasPermission(session.role, 'tracking.manage'),
-    isAdmin: session.role === 'admin',
+    isAdmin: session.role === 'mkt',
     userName: session.displayName,
     reload,
     openCampaign: (id) => { setSelectedId(id); setTab('detail'); },

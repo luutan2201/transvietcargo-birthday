@@ -2,7 +2,16 @@
 import type { Language } from '../config/constants';
 
 export type Gender = 'male' | 'female' | 'unknown';
-export type UserRole = 'admin' | 'manager' | 'user';
+/**
+ * mkt     — MKT: full access (stored in the DB as 'admin' so older
+ *           database functions that check role = 'admin' keep working).
+ * hr      — "Admin" (Hành chính nhân sự): views customers, uploads real
+ *           gift photos, edits the gift catalog. Cannot edit customers.
+ * manager — Manager COM / OPS (see Profile.department): edits customers
+ *           of their own department and handles that team's requests.
+ * staff   — Sales / OPS staff: read-only, proposes edits for approval.
+ */
+export type UserRole = 'mkt' | 'hr' | 'manager' | 'staff';
 export type TemplateCategory =
   | 'birthday'
   | 'christmas'
@@ -168,5 +177,9 @@ export interface Profile {
   email: string;
   displayName: string;
   role: UserRole;
+  /** COM or OPS — set for managers and staff. */
+  department?: Department;
+  /** Code written in the customers' PIC column — set for staff. */
+  pic?: string;
   createdAt: string;
 }

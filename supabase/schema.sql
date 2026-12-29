@@ -16,7 +16,10 @@ create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   email text not null,
   display_name text not null,
-  role text not null check (role in ('admin','manager','user')),
+  -- 'admin' = MKT, 'hr' = Admin (HR), 'manager' / 'staff' need a department.
+  role text not null check (role in ('admin','hr','manager','staff')),
+  department text check (department is null or department in ('COM','OPS')),
+  pic text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

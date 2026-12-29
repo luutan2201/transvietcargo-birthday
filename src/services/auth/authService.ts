@@ -1,20 +1,60 @@
 import { supabase } from '../../lib/supabaseClient';
-import type { Profile, UserRole } from '../../types/entities';
+import type { Department, Profile, UserRole } from '../../types/entities';
 import { ValidationError } from '../../data/errors';
 import { createLogger } from '../../utils/logger';
 
 const logger = createLogger('AuthService');
 
+/** Role values as stored in the database. MKT is stored as 'admin' so the
+ * older SQL functions / Edge Functions that check role = 'admin' keep
+ * working unchanged. 'user' is the pre-roles-update value for read-only
+ * accounts. */
+type DbRole = 'admin' | 'hr' | 'manager' | 'staff' | 'user';
+
 interface ProfileRow {
   id: string;
   email: string;
   display_name: string;
-  role: UserRole;
+  role: DbRole;
+  department: string | null;
+  pic: string | null;
   created_at: string;
 }
 
-function profileFromRow(r: ProfileRow): Profile {
-  return { id: r.id, email: r.email, displayName: r.display_name, role: r.role, createdAt: r.created_at };
+const DB_ROLE_FROM_APP: Record<UserRole, DbRole> = { mkt: 'admin', hr: 'hr', manager: 'manager', staff: 'staff' };
+
+function asDepartment(v: string | null): Department | undefined {
+  return v === 'COM' || v === 'OPS' ? v : undefined;
+}
+
+/** Tolerates rows written before the roles update: 'user' becomes staff
+ * (COM), and a 'manager' with no department (the old "can edit" role)
+ * becomes MKT so nobody silently loses access. */
+export function profileFromRow(r: ProfileRow): Profile {
+  let role: UserRole;
+  let department = asDepartment(r.department);
+  switch (r.role) {
+    case 'admin': role = 'mkt'; break;
+    case 'hr': role = 'hr'; break;
+    case 'manager':
+      role = department ? 'manager' : 'mkt';
+      break;
+    default:
+      role = 'staff';
+      department = department ?? 'COM';
+  }
+  return { id: r.id, email: r.email, displayName: r.display_name, role, department, pic: r.pic ?? undefined, createdAt: r.created_at };
+}
+
+/** Password given to new accounts and set by the "Reset mật khẩu" button. */
+export const DEFAULT_PASSWORD = '12345678';
+
+export interface AccountInput {
+  email: string;
+  displayName: string;
+  role: UserRole;
+  department?: Department;
+  pic?: string;
 }
 
 export const authService = {
@@ -71,8 +111,21 @@ export const authService = {
   /** Admin-only: creates a login for a new team member via the
    * `create-user` Edge Function (which holds the service role key server
    * side — this can never be done safely from browser code directly). */
-  async createUser(input: { email: string; password: string; displayName: string; role: UserRole }): Promise<void> {
-    await authService.callAdminFunction({ action: 'create', ...input });
+  async createUser(input: AccountInput): Promise<void> {
+    await authService.callAdminFunction({
+      action: 'create',
+      email: input.email,
+      password: DEFAULT_PASSWORD,
+      displayName: input.displayName,
+      role: DB_ROLE_FROM_APP[input.role],
+      department: input.role === 'manager' || input.role === 'staff' ? input.department ?? null : null,
+      pic: input.role === 'staff' ? input.pic?.trim() || null : null,
+    });
+  },
+
+  /** MKT-only: puts the account back on the default password. */
+  async resetPasswordToDefault(userId: string): Promise<void> {
+    await authService.resetPassword(userId, DEFAULT_PASSWORD);
   },
 
   /** Admin-only: sets a new password for another user's account. */
@@ -121,8 +174,16 @@ export const authService = {
     return (data as ProfileRow[]).map(profileFromRow);
   },
 
-  async updateRole(userId: string, role: UserRole): Promise<void> {
-    const { error } = await supabase.from('profiles').update({ role }).eq('id', userId);
+  /** Changes role / department / PIC together (managers and staff need a
+   * department; only staff carry a PIC code). */
+  async updateAccess(userId: string, input: { role: UserRole; department?: Department; pic?: string }): Promise<void> {
+    const needsDept = input.role === 'manager' || input.role === 'staff';
+    if (needsDept && !input.department) throw new ValidationError('Manager và Staff cần chọn Department (COM hoặc OPS).');
+    const { error } = await supabase.from('profiles').update({
+      role: DB_ROLE_FROM_APP[input.role],
+      department: needsDept ? input.department : null,
+      pic: input.role === 'staff' ? input.pic?.trim() || null : null,
+    }).eq('id', userId);
     if (error) throw new ValidationError(error.message);
   },
 };

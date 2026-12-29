@@ -36,16 +36,18 @@ Deno.serve(async (req) => {
       .select('role')
       .eq('id', userData.user.id)
       .single();
-    if (callerProfile?.role !== 'admin') return json({ error: 'Only admins can manage accounts' }, 403, corsHeaders);
+    // MKT is stored as 'admin' in the database (see src/types/entities.ts).
+    if (callerProfile?.role !== 'admin') return json({ error: 'Only MKT can manage accounts' }, 403, corsHeaders);
 
     const body = await req.json();
     const action = body.action ?? 'create'; // default keeps old callers working
     const adminClient = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
     if (action === 'create') {
-      const { email, password, displayName, role } = body;
+      const { email, password, displayName, role, department, pic } = body;
       if (!email || !password || !displayName || !role) return json({ error: 'Missing required fields' }, 400, corsHeaders);
-      if (!['admin', 'manager', 'user'].includes(role)) return json({ error: 'Invalid role' }, 400, corsHeaders);
+      if (!['admin', 'hr', 'manager', 'staff'].includes(role)) return json({ error: 'Invalid role' }, 400, corsHeaders);
+      if ((role === 'manager' || role === 'staff') && !['COM', 'OPS'].includes(department)) return json({ error: 'Manager and Staff need a department (COM or OPS)' }, 400, corsHeaders);
       if (String(password).length < 8) return json({ error: 'Password must be at least 8 characters' }, 400, corsHeaders);
 
       const { data: created, error: createError } = await adminClient.auth.admin.createUser({
@@ -60,6 +62,8 @@ Deno.serve(async (req) => {
         email,
         display_name: displayName,
         role,
+        department: role === 'manager' || role === 'staff' ? department : null,
+        pic: role === 'staff' ? pic ?? null : null,
       });
       if (profileError) {
         await adminClient.auth.admin.deleteUser(created.user.id); // roll back the orphaned auth user

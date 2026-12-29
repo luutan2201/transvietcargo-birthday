@@ -46,7 +46,9 @@ export default function App() {
           </Route>
 
           <Route path="/guideline" element={<GuidelinePage />} />
-          <Route path="/tracking" element={<TrackingPage />} />
+          <Route element={<ProtectedRoute requiredPermission="tracking.manage" />}>
+            <Route path="/tracking" element={<TrackingPage />} />
+          </Route>
 
           <Route element={<ProtectedRoute requiredPermission="settings.edit" />}>
             <Route path="/settings" element={<SettingsPage />} />

@@ -10,7 +10,7 @@ import { NextYearModal } from '../../components/customer/NextYearModal';
 import { DepartmentBadge } from '../../components/common/DepartmentBadge';
 import { normalizeExternalUrl } from '../../utils/url';
 import { useAuth } from '../../hooks/useAuth';
-import { hasPermission } from '../../services/auth/permissions';
+import { canEditCustomer, canMarkEcardSent, canMarkGiftGiven, hasPermission } from '../../services/auth/permissions';
 
 const MONTHS = [
   { value: 0, label: 'All months' },
@@ -37,7 +37,10 @@ function formatMoney(n?: number): string {
 
 export default function CustomersPage() {
   const { session } = useAuth();
+  // canEdit = MKT-level actions (new, import, delete, next-year list).
+  // Per-row editing is scoped by role/department via canEditCustomer.
   const canEdit = !!session && hasPermission(session.role, 'customers.edit');
+  const canEditRow = (c: Customer) => canEditCustomer(session, c);
   const [searchParams, setSearchParams] = useSearchParams();
   const focusedCustomerId = searchParams.get('customerId');
 
@@ -192,7 +195,7 @@ export default function CustomersPage() {
         </div>
       )}
 
-      {canEdit && <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '0 0 10px' }}>Bấm vào 1 dòng bất kỳ để chỉnh sửa.</p>}
+      {session && session.role !== 'staff' && session.role !== 'hr' && <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '0 0 10px' }}>{canEdit ? 'Bấm vào 1 dòng bất kỳ để chỉnh sửa.' : `Bấm vào dòng khách ${session.department ?? ''} để chỉnh sửa. Khách team khác chỉ xem.`}</p>}
 
       <div className="glass-panel" style={{ padding: 0, overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15, tableLayout: 'fixed' }}>
@@ -245,9 +248,9 @@ export default function CustomersPage() {
               customers.map((c) => (
                 <tr
                   key={c.id}
-                  onClick={() => canEdit && setEditing(c)}
-                  style={{ borderTop: '1px solid #eee', cursor: canEdit ? 'pointer' : 'default' }}
-                  onMouseEnter={(e) => canEdit && (e.currentTarget.style.background = 'rgba(20,126,147,0.04)')}
+                  onClick={() => canEditRow(c) && setEditing(c)}
+                  style={{ borderTop: '1px solid #eee', cursor: canEditRow(c) ? 'pointer' : 'default' }}
+                  onMouseEnter={(e) => canEditRow(c) && (e.currentTarget.style.background = 'rgba(20,126,147,0.04)')}
                   onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                 >
                   <td style={ellipsisTd} title={c.company}>{c.company || '—'}</td>
@@ -275,11 +278,11 @@ export default function CustomersPage() {
                     )}
                   </td>
                   <td style={{ ...td, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
-                    <input type="checkbox" checked={c.ecardSent} disabled={!canEdit} onChange={() => handleToggleEcard(c)} />
+                    <input type="checkbox" checked={c.ecardSent} disabled={!canMarkEcardSent(session)} onChange={() => handleToggleEcard(c)} />
                   </td>
                   <td style={{ ...td, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
                     {c.greetingType === 'gift_visit' && (
-                      <input type="checkbox" checked={c.giftGiven} disabled={!canEdit} onChange={() => handleToggleGift(c)} />
+                      <input type="checkbox" checked={c.giftGiven} disabled={!canMarkGiftGiven(session)} onChange={() => handleToggleGift(c)} />
                     )}
                   </td>
                   {canEdit && (

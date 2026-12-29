@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import { hasPermission } from '../../services/auth/permissions';
+import { hasPermission, roleLabel } from '../../services/auth/permissions';
 import { settingsService } from '../../services/settings/settingsService';
 import { customerService } from '../../services/customer/customerService';
 import { getTodaysActionList, isPendingToday } from '../../utils/todaysBirthdays';
@@ -18,12 +18,12 @@ const NAV_ITEMS: Array<{ to: string; label: string; icon: string; permission?: P
 ];
 
 const TRACKING_ITEMS: typeof NAV_ITEMS = [
-  { to: '/tracking', label: 'Email Tracking', icon: '◔' },
+  { to: '/tracking', label: 'Email Tracking', icon: '◔', permission: 'tracking.manage' },
 ];
 
 const SYSTEM_ITEMS: Array<{ to: string; label: string; icon: string; permission?: Parameters<typeof hasPermission>[1] }> = [
   { to: '/settings', label: 'Settings', icon: '⚙', permission: 'settings.edit' },
-  { to: '/admin', label: 'Admin', icon: '⛨', permission: 'admin.access' },
+  { to: '/admin', label: 'Tài khoản', icon: '⛨', permission: 'admin.access' },
 ];
 
 export function AppShell() {
@@ -46,6 +46,7 @@ export function AppShell() {
   if (!session) return null;
 
   const visibleNav = NAV_ITEMS.filter((item) => !item.permission || hasPermission(session.role, item.permission));
+  const visibleTracking = TRACKING_ITEMS.filter((item) => !item.permission || hasPermission(session.role, item.permission));
   const visibleSystem = SYSTEM_ITEMS.filter((item) => !item.permission || hasPermission(session.role, item.permission));
 
   return (
@@ -91,10 +92,12 @@ export function AppShell() {
             </NavLink>
           ))}
 
-          <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: 'rgba(255,255,255,0.45)', padding: '18px 10px 8px' }}>
-            Theo dõi
-          </div>
-          {TRACKING_ITEMS.map((item) => (
+          {visibleTracking.length > 0 && (
+            <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: 'rgba(255,255,255,0.45)', padding: '18px 10px 8px' }}>
+              Theo dõi
+            </div>
+          )}
+          {visibleTracking.map((item) => (
             <NavLink key={item.to} to={item.to} style={({ isActive }) => navLinkStyle(isActive)}>
               <span style={{ width: 20, textAlign: 'center', fontSize: 17 }}>{item.icon}</span>
               {item.label}
@@ -127,7 +130,7 @@ export function AppShell() {
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 600, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{session.displayName}</div>
-            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{session.role}</div>
+            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{roleLabel(session)}</div>
           </div>
           <button
             onClick={() => { logout(); navigate('/login'); }}
