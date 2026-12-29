@@ -74,6 +74,9 @@ export interface Customer extends BaseEntity {
   ecardSent: boolean;
   /** Marked true once the physical gift has been delivered. Only relevant for gift_visit customers. */
   giftGiven: boolean;
+  /** Khách giữa năm quyết định không tặng quà nữa. The row is shown struck through, noted as "<dept> yêu cầu không tặng". */
+  giftCancelled?: boolean;
+  giftCancelReason?: string;
 }
 
 export const GIFT_CATEGORIES = ['Lan', 'Hoa cắm', 'Giỏ trái cây', 'Bánh kem', 'Caravat', 'Rượu', 'Khác'] as const;

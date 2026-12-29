@@ -30,6 +30,8 @@ export interface CustomerRow {
   gift_id: string | null;
   ecard_sent: boolean;
   gift_given: boolean;
+  gift_cancelled: boolean | null;
+  gift_cancel_reason: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
@@ -63,6 +65,8 @@ export function customerFromRow(r: CustomerRow): Customer {
     giftId: r.gift_id ?? undefined,
     ecardSent: r.ecard_sent,
     giftGiven: r.gift_given,
+    giftCancelled: r.gift_cancelled ?? false,
+    giftCancelReason: r.gift_cancel_reason ?? undefined,
     notes: r.notes ?? undefined,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
@@ -96,6 +100,8 @@ export function customerToRow(c: Partial<Customer>): Partial<CustomerRow> {
   if (c.giftId !== undefined) row.gift_id = c.giftId || null;
   if (c.ecardSent !== undefined) row.ecard_sent = c.ecardSent;
   if (c.giftGiven !== undefined) row.gift_given = c.giftGiven;
+  if (c.giftCancelled !== undefined) row.gift_cancelled = c.giftCancelled;
+  if (c.giftCancelReason !== undefined) row.gift_cancel_reason = c.giftCancelReason || null;
   if (c.notes !== undefined) row.notes = c.notes ?? null;
   return row;
 }

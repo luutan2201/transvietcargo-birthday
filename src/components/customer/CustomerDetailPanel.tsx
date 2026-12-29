@@ -7,6 +7,7 @@ import { giftPhotoService } from '../../services/gift/giftPhotoService';
 import { DETAIL_SECTIONS, GIFT_FIELD_KEYS, displayFieldValue, getFieldDef, type FieldDef } from '../../utils/customerFields';
 import { GiftPicker } from '../gift/GiftPicker';
 import { GiftImage, formatVnd } from '../gift/GiftImage';
+import { cancelNote } from '../../utils/giftStatus';
 
 interface Props {
   customer: Customer;
@@ -47,6 +48,7 @@ export function CustomerDetailPanel({ customer, gifts, onUpdated }: Props) {
   }, [customer.id]);
   useEffect(() => { loadRequests(); loadPhotos(); }, [loadRequests, loadPhotos]);
 
+  const pendingCancelRequest = requests.find((r) => r.status === 'pending' && r.field === 'giftCancelled');
   const pendingGiftRequest = requests.find((r) => r.status === 'pending' && r.field === 'giftId');
   const currentPhotos = photos.filter((p) => p.year === customer.year);
 
@@ -121,6 +123,18 @@ export function CustomerDetailPanel({ customer, gifts, onUpdated }: Props) {
               {s.keys.map((k) => <FieldBox key={k} def={getFieldDef(k)!} customer={customer} mode={mode} onSubmit={submit} />)}
             </Section>
           ))}
+
+          {customer.greetingType === 'gift_visit' && (
+            <CancelGiftBox
+              customer={customer}
+              mode={mode}
+              pending={pendingCancelRequest}
+              onSubmit={async (cancel, reason) => {
+                try { await submit('giftCancelled', String(cancel), reason); }
+                catch (err) { setMessage({ kind: 'error', text: err instanceof Error ? err.message : 'Không lưu được' }); }
+              }}
+            />
+          )}
 
           <Section title="Quà tặng">
             <div style={{ gridColumn: '1 / -1' }}>
@@ -286,6 +300,61 @@ function FieldBox({ def, customer, mode, onSubmit }: FieldBoxProps) {
             <button onClick={() => setEditing(false)} style={secondaryBtn}>Hủy</button>
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+/** Customer decided mid-year not to receive a gift. Manager/MKT do it directly;
+ * Staff (the PIC) sends a request the Manager approves. */
+function CancelGiftBox({ customer, mode, pending, onSubmit }: {
+  customer: Customer;
+  mode: 'direct' | 'propose' | 'view';
+  pending?: EditRequest;
+  onSubmit: (cancel: boolean, reason: string) => Promise<void>;
+}) {
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const cancelled = !!customer.giftCancelled;
+  const done = customer.giftGiven;
+  if (done && !cancelled) return null;
+
+  async function go(cancel: boolean) {
+    setBusy(true);
+    await onSubmit(cancel, reason);
+    setBusy(false);
+    setAsking(false);
+    setReason('');
+  }
+
+  const needReason = mode === 'propose' || !cancelled;
+  return (
+    <div style={{ marginBottom: 16, border: `1px solid ${cancelled ? '#c9c9c9' : '#d5e5e9'}`, background: cancelled ? '#f0f0f0' : '#fff', borderRadius: 10, padding: '10px 12px' }}>
+      {cancelled ? (
+        <div>
+          <strong style={{ textDecoration: 'line-through' }}>{customer.fullName}</strong>{' '}
+          <span style={{ background: '#6b6b6b', color: '#fff', borderRadius: 20, padding: '2px 10px', fontSize: 12, fontWeight: 700 }}>{cancelNote(customer)}</span>
+          {customer.giftCancelReason && <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>Lý do: {customer.giftCancelReason}</div>}
+        </div>
+      ) : (
+        <div style={{ fontSize: 14, fontWeight: 600 }}>Khách giữa năm không còn tặng quà?</div>
+      )}
+      {pending && <div style={{ fontSize: 12, background: '#fff3de', color: '#a35a00', borderRadius: 6, padding: '2px 8px', width: 'fit-content', marginTop: 6 }}>Đang chờ Manager {customer.department ?? 'COM'} duyệt: {pending.newDisplay}</div>}
+      {mode !== 'view' && !pending && (
+        asking ? (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+            {needReason && <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={cancelled ? 'Lý do (không bắt buộc)' : 'Lý do không tặng (bắt buộc)'} style={{ ...input, flex: '1 1 240px', width: 'auto' }} />}
+            <button disabled={busy} onClick={() => go(!cancelled)} style={primaryBtn}>
+              {mode === 'direct' ? (cancelled ? 'Xác nhận tiếp tục tặng' : 'Xác nhận không tặng') : 'Gửi yêu cầu'}
+            </button>
+            <button onClick={() => setAsking(false)} style={secondaryBtn}>Hủy</button>
+          </div>
+        ) : (
+          <button onClick={() => setAsking(true)} style={{ ...secondaryBtn, marginTop: 8 }}>
+            {cancelled ? (mode === 'direct' ? 'Tiếp tục tặng quà' : 'Đề xuất tiếp tục tặng') : (mode === 'direct' ? 'Không tặng quà' : 'Đề xuất không tặng')}
+          </button>
+        )
       )}
     </div>
   );

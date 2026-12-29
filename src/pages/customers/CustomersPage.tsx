@@ -11,6 +11,7 @@ import { ExportYearModal } from '../../components/customer/ExportYearModal';
 import { NextYearModal } from '../../components/customer/NextYearModal';
 import { DepartmentBadge } from '../../components/common/DepartmentBadge';
 import { normalizeExternalUrl } from '../../utils/url';
+import { cancelNote } from '../../utils/giftStatus';
 import { useAuth } from '../../hooks/useAuth';
 import { canMarkEcardSent, canMarkGiftGiven, hasPermission } from '../../services/auth/permissions';
 
@@ -126,6 +127,7 @@ export default function CustomersPage() {
   }
 
   const giftNameById = new Map(gifts.map((g) => [g.id, g.name]));
+  const isCancelled = (c: Customer) => c.greetingType === 'gift_visit' && !!c.giftCancelled && !c.giftGiven;
   const giftLabel = (c: Customer) => (c.giftId && giftNameById.get(c.giftId)) || c.giftSuggestion || '';
   const myPic = (session?.pic ?? '').trim().toLowerCase();
   const visibleCustomers = !onlyMine || !session ? customers : customers.filter((c) => (
@@ -281,12 +283,15 @@ export default function CustomersPage() {
                 <Fragment key={c.id}>
                 <tr
                   onClick={() => setOpenId(openId === c.id ? null : c.id)}
-                  style={{ borderTop: '1px solid #eee', cursor: 'pointer', background: openId === c.id ? '#eaf4f6' : undefined }}
+                  style={{ borderTop: '1px solid #eee', cursor: 'pointer', background: openId === c.id ? '#eaf4f6' : undefined, ...(isCancelled(c) ? { textDecoration: 'line-through', color: '#8a8a8a', opacity: 0.75 } : null) }}
                   onMouseEnter={(e) => { if (openId !== c.id) e.currentTarget.style.background = 'rgba(20,126,147,0.04)'; }}
                   onMouseLeave={(e) => { e.currentTarget.style.background = openId === c.id ? '#eaf4f6' : 'transparent'; }}
                 >
                   <td style={ellipsisTd} title={c.company}>{c.company || '—'}</td>
-                  <td style={ellipsisTd} title={c.fullName}>{c.fullName}</td>
+                  <td style={ellipsisTd} title={c.fullName}>
+                    {c.fullName}
+                    {isCancelled(c) && <div style={{ textDecoration: 'none', display: 'inline-block', fontSize: 11, fontWeight: 700, background: '#6b6b6b', color: '#fff', borderRadius: 20, padding: '1px 8px', marginLeft: 6 }}>{cancelNote(c)}</div>}
+                  </td>
                   <td style={td}>{genderLabel(c.gender)}</td>
                   <td style={ellipsisTd} title={c.position}>{c.position || '—'}</td>
                   <td style={ellipsisTd} title={c.email}>{c.email}</td>
@@ -314,7 +319,7 @@ export default function CustomersPage() {
                   </td>
                   <td style={{ ...td, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
                     {c.greetingType === 'gift_visit' && (
-                      <input type="checkbox" checked={c.giftGiven} disabled={!canMarkGiftGiven(session)} onChange={() => handleToggleGift(c)} />
+                      <input type="checkbox" checked={c.giftGiven} disabled={!canMarkGiftGiven(session) || isCancelled(c)} onChange={() => handleToggleGift(c)} />
                     )}
                   </td>
                   {canEdit && (

@@ -91,6 +91,7 @@ const TONES: Record<StatusTone, React.CSSProperties> = {
   warn: { background: '#FFF3D6', color: '#9A6A00' },
   info: { background: '#E1ECFB', color: '#1D4C9A' },
   bad: { background: '#F8DEDE', color: '#A33B3B' },
+  muted: { background: '#ECECEC', color: '#6B6B6B', textDecoration: 'line-through' },
 };
 
 export function StatusPill({ label, tone }: { label: string; tone: StatusTone }) {

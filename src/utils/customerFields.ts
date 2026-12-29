@@ -115,6 +115,18 @@ export const CUSTOMER_FIELDS: FieldDef[] = [
   },
 ];
 
+export const GIFT_CANCEL_OPTIONS: FieldOption[] = [
+  { value: 'true', label: 'Không tặng quà' },
+  { value: 'false', label: 'Vẫn tặng quà' },
+];
+
+// Edited through the "Khách không tặng quà" box in the detail panel, not a text field.
+CUSTOMER_FIELDS.push({
+  key: 'giftCancelled', label: 'Không tặng quà', kind: 'select', options: GIFT_CANCEL_OPTIONS,
+  read: (c) => String(!!c.giftCancelled),
+  toPatch: (raw) => ({ giftCancelled: raw === 'true' }),
+});
+
 const BY_KEY = new Map(CUSTOMER_FIELDS.map((f) => [f.key, f]));
 export const getFieldDef = (key: string): FieldDef | undefined => BY_KEY.get(key);
 

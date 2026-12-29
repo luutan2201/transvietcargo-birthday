@@ -54,6 +54,9 @@ create table if not exists public.customers (
   department text not null default 'COM' check (department in ('COM','OPS')),
   ecard_sent boolean not null default false,
   gift_given boolean not null default false,
+  -- Khách giữa năm quyết định không tặng quà nữa (xem supabase/gift_cancel.sql).
+  gift_cancelled boolean not null default false,
+  gift_cancel_reason text,
   notes text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),

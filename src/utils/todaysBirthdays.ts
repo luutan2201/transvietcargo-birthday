@@ -33,5 +33,5 @@ export function getTodaysActionList(customers: Customer[], referenceDate: Date =
 
 /** true if this customer's outreach for today is still incomplete. */
 export function isPendingToday(customer: Customer): boolean {
-  return !customer.ecardSent || (customer.greetingType === 'gift_visit' && !customer.giftGiven);
+  return !customer.ecardSent || (customer.greetingType === 'gift_visit' && !customer.giftCancelled && !customer.giftGiven);
 }

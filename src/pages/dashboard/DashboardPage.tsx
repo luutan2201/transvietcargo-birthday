@@ -7,7 +7,7 @@ import { editRequestService } from '../../services/request/editRequestService';
 import { useAuth } from '../../hooks/useAuth';
 import { getTimeBasedGreeting } from '../../utils/greeting';
 import { getTodaysActionList, isPendingToday } from '../../utils/todaysBirthdays';
-import { summarizeGifts } from '../../utils/giftStatus';
+import { needsGift, summarizeGifts } from '../../utils/giftStatus';
 import type { Customer, GiftCatalogItem } from '../../types/entities';
 import { BirthdayTable, ChartsRow, Panel, StageTiles, StatCard, StatGrid, type BirthdayColumn } from './DashboardParts';
 
@@ -68,7 +68,7 @@ export default function DashboardPage() {
 
   // ---- Admin (HR): gifts to order, grouped by supplier -------------------
   if (role === 'hr') {
-    const giftCustomers = birthdaysThisMonth.filter((c) => c.greetingType === 'gift_visit');
+    const giftCustomers = birthdaysThisMonth.filter((c) => needsGift(c));
     const toBuy = giftCustomers.filter((c) => c.giftId && !c.giftGiven);
     const giftById = new Map(gifts.map((g) => [g.id, g]));
     const bySupplier = new Map<string, { count: number; total: number }>();
@@ -104,7 +104,7 @@ export default function DashboardPage() {
   if (role === 'staff') {
     const pic = (session?.pic ?? '').trim().toLowerCase();
     const mine = pic ? birthdaysThisMonth.filter((c) => (c.pic ?? '').trim().toLowerCase() === pic) : [];
-    const mineGifts = mine.filter((c) => c.greetingType === 'gift_visit');
+    const mineGifts = mine.filter((c) => needsGift(c));
     return (
       <div>
         {header}

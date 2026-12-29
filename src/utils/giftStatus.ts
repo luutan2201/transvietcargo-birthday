@@ -1,11 +1,22 @@
 import type { Customer } from '../types/entities';
 
-export type StatusTone = 'ok' | 'warn' | 'info' | 'bad';
+export type StatusTone = 'ok' | 'warn' | 'info' | 'bad' | 'muted';
 export interface GiftStatus { label: string; tone: StatusTone }
 
 /** Where a customer's greeting stands, for dashboards and lists.
  * `hasRealPhoto` = a photo of the purchased gift was uploaded. */
-export function giftStatus(c: Pick<Customer, 'greetingType' | 'ecardSent' | 'giftGiven' | 'giftId'>, hasRealPhoto: boolean): GiftStatus {
+/** True while this customer still needs a gift (a gift visit nobody cancelled). */
+export function needsGift(c: Pick<Customer, 'greetingType' | 'giftCancelled'>): boolean {
+  return c.greetingType === 'gift_visit' && !c.giftCancelled;
+}
+
+/** "COM yêu cầu không tặng" / "OPS yêu cầu không tặng". */
+export function cancelNote(c: Pick<Customer, 'department'>): string {
+  return `${c.department ?? 'COM'} yêu cầu không tặng`;
+}
+
+export function giftStatus(c: Pick<Customer, 'greetingType' | 'ecardSent' | 'giftGiven' | 'giftId' | 'giftCancelled' | 'department'>, hasRealPhoto: boolean): GiftStatus {
+  if (c.greetingType === 'gift_visit' && c.giftCancelled && !c.giftGiven) return { label: cancelNote(c), tone: 'muted' };
   if (c.greetingType !== 'gift_visit') {
     return c.ecardSent ? { label: 'eCard đã gửi', tone: 'ok' } : { label: 'eCard chưa gửi', tone: 'warn' };
   }
@@ -16,6 +27,8 @@ export function giftStatus(c: Pick<Customer, 'greetingType' | 'ecardSent' | 'gif
 
 export interface GiftSummary {
   total: number;
+  /** Customers who decided not to give a gift (not counted in the other stages). */
+  cancelled: number;
   noGift: number;
   chosenWaiting: number;
   bought: number;
@@ -25,8 +38,9 @@ export interface GiftSummary {
 
 /** Counts for the gift (gift_visit) customers among `customers`. */
 export function summarizeGifts(customers: Customer[], photoCustomerIds: Set<string>): GiftSummary {
-  const gifts = customers.filter((c) => c.greetingType === 'gift_visit');
-  const s: GiftSummary = { total: gifts.length, noGift: 0, chosenWaiting: 0, bought: 0, given: 0, withPhoto: 0 };
+  const all = customers.filter((c) => c.greetingType === 'gift_visit');
+  const gifts = all.filter((c) => !c.giftCancelled || c.giftGiven);
+  const s: GiftSummary = { total: gifts.length, cancelled: all.length - gifts.length, noGift: 0, chosenWaiting: 0, bought: 0, given: 0, withPhoto: 0 };
   for (const c of gifts) {
     const photo = photoCustomerIds.has(c.id);
     if (photo) s.withPhoto++;
@@ -40,5 +54,5 @@ export function summarizeGifts(customers: Customer[], photoCustomerIds: Set<stri
 
 /** A customer counts as finished when the eCard is sent and, for gift visits, the gift was given. */
 export function isFinished(c: Customer): boolean {
-  return c.ecardSent && (c.greetingType !== 'gift_visit' || c.giftGiven);
+  return c.ecardSent && (!needsGift(c) || c.giftGiven);
 }

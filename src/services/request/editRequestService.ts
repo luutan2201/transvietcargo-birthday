@@ -39,7 +39,7 @@ export const editRequestService = {
     const patch = def.toPatch(newRaw); // validates
 
     if (canEditCustomer(who, customer)) {
-      return customerService.update(customer.id, patch);
+      return customerService.update(customer.id, field === 'giftCancelled' ? { ...patch, giftCancelReason: newRaw === 'true' ? reason.trim() : '' } : patch);
     }
     if (!canProposeEdit(who, customer)) throw new ValidationError('Bạn không có quyền chỉnh sửa khách này.');
     if (!reason.trim()) throw new ValidationError('Cần nhập lý do thay đổi.');
@@ -67,7 +67,8 @@ export const editRequestService = {
     if (!canResolveRequest(who, request.department)) throw new ValidationError('Bạn không có quyền duyệt yêu cầu này.');
     const def = getFieldDef(request.field);
     if (!def) throw new ValidationError('Trường này không còn được hỗ trợ.');
-    await customerService.update(request.customerId, def.toPatch(request.newValue));
+    const patch = def.toPatch(request.newValue);
+    await customerService.update(request.customerId, request.field === 'giftCancelled' ? { ...patch, giftCancelReason: request.newValue === 'true' ? request.reason : '' } : patch);
     await editRequestRepository.resolve(request.id, 'approved', who.displayName);
   },
 

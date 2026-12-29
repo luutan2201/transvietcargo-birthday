@@ -111,7 +111,7 @@ export class CustomerRepository {
       customers = customers.filter((c) => c.birthDate && Number(c.birthDate.split('-')[1]) === filters.birthMonth);
     }
     if (filters.pendingOnly) {
-      customers = customers.filter((c) => !c.ecardSent || (c.greetingType === 'gift_visit' && !c.giftGiven));
+      customers = customers.filter((c) => !c.ecardSent || (c.greetingType === 'gift_visit' && !c.giftCancelled && !c.giftGiven));
     }
     return customers;
   }

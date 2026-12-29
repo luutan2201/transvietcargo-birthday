@@ -21,8 +21,20 @@ describe('giftStatus', () => {
       c({ id: '5', greetingType: 'ecard_only' }),
     ];
     const s = summarizeGifts(list, new Set(['3', '4']));
-    expect(s).toEqual({ total: 4, noGift: 1, chosenWaiting: 1, bought: 1, given: 1, withPhoto: 2 });
+    expect(s).toEqual({ total: 4, cancelled: 0, noGift: 1, chosenWaiting: 1, bought: 1, given: 1, withPhoto: 2 });
     expect(s.noGift + s.chosenWaiting + s.bought + s.given).toBe(s.total);
+  });
+  it('a cancelled gift is struck out, labelled by department and left out of the stages', () => {
+    const cancelled = c({ id: '6', giftCancelled: true, department: 'OPS' });
+    expect(giftStatus(cancelled, false)).toEqual({ label: 'OPS yêu cầu không tặng', tone: 'muted' });
+    expect(giftStatus(c({ giftCancelled: true }), false).label).toBe('COM yêu cầu không tặng');
+    const s = summarizeGifts([c({ id: '1' }), cancelled], new Set());
+    expect(s.total).toBe(1);
+    expect(s.cancelled).toBe(1);
+  });
+  it('a cancelled gift no longer blocks "finished"', () => {
+    expect(isFinished(c({ ecardSent: true, giftCancelled: true }))).toBe(true);
+    expect(isFinished(c({ ecardSent: false, giftCancelled: true }))).toBe(false);
   });
   it('finished means eCard sent and, for gifts, given', () => {
     expect(isFinished(c({ ecardSent: true }))).toBe(false);
