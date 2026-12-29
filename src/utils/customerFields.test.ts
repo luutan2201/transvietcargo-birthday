@@ -28,7 +28,7 @@ describe('customer fields', () => {
   });
   it('shows readable values', () => {
     expect(displayFieldValue(getFieldDef('gender')!, 'female')).toBe('Nữ');
-    expect(displayFieldValue(getFieldDef('birthDate')!, '2027-01-01')).toBe('01/01/2027');
+    expect(displayFieldValue(getFieldDef('birthDate')!, '2027-01-01')).toBe('01/01');
     expect(displayFieldValue(getFieldDef('giftBudget')!, '2000000')).toBe((2000000).toLocaleString('vi-VN'));
     expect(displayFieldValue(getFieldDef('pic')!, '')).toBe('(trống)');
   });
