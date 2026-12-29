@@ -4,13 +4,11 @@ import type { Customer, Department, GiftCatalogItem, GreetingType, PaymentStaff,
 import { customerService, currentRealYear } from '../../services/customer/customerService';
 import { CustomerFormModal } from '../../components/customer/CustomerFormModal';
 import { CustomerImportModal } from '../../components/customer/CustomerImportModal';
-import { GiftPhotoModal } from '../../components/customer/GiftPhotoModal';
 import { CustomerDetailPanel } from '../../components/customer/CustomerDetailPanel';
 import { giftCatalogService } from '../../services/gift/giftCatalogService';
 import { ExportYearModal } from '../../components/customer/ExportYearModal';
 import { NextYearModal } from '../../components/customer/NextYearModal';
 import { DepartmentBadge } from '../../components/common/DepartmentBadge';
-import { normalizeExternalUrl } from '../../utils/url';
 import { cancelNote, giftStatus, isFinished } from '../../utils/giftStatus';
 import { StatusPill } from '../dashboard/DashboardParts';
 import { GiftPickDialog } from '../../components/gift/GiftPickDialog';
@@ -65,7 +63,6 @@ export default function CustomersPage() {
   const [showImport, setShowImport] = useState(false);
   const [showExport, setShowExport] = useState(false);
   const [showNextYear, setShowNextYear] = useState(false);
-  const [viewingGiftPhotos, setViewingGiftPhotos] = useState<Customer | null>(null);
   const [selectedYear, setSelectedYear] = useState<number>(currentRealYear());
   const [availableYears, setAvailableYears] = useState<number[]>([]);
   const [gifts, setGifts] = useState<GiftCatalogItem[]>([]);
@@ -263,25 +260,23 @@ export default function CustomersPage() {
       )}
 
       <div className="glass-panel" style={{ padding: 0, overflowX: 'auto' }}>
-        <table style={{ width: '100%', minWidth: 1500, borderCollapse: 'collapse', fontSize: 15, tableLayout: 'fixed' }}>
+        <table style={{ width: '100%', minWidth: 1300, borderCollapse: 'collapse', fontSize: 15, tableLayout: 'fixed' }}>
           <colgroup>
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '4%' }} />
+            <col style={{ width: '8%' }} />
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '6%' }} />
+            <col style={{ width: '6%' }} />
+            <col style={{ width: '6%' }} />
             <col style={{ width: '8%' }} />
             <col style={{ width: '10%' }} />
-            <col style={{ width: '3%' }} />
-            <col style={{ width: '7%' }} />
-            <col style={{ width: '9%' }} />
-            <col style={{ width: '5%' }} />
-            <col style={{ width: '5%' }} />
-            <col style={{ width: '5%' }} />
-            <col style={{ width: '7%' }} />
+            <col style={{ width: '6%' }} />
             <col style={{ width: '8%' }} />
             <col style={{ width: '5%' }} />
-            <col style={{ width: '4%' }} />
             <col style={{ width: '7%' }} />
-            <col style={{ width: '4%' }} />
-            <col style={{ width: '4%' }} />
-            <col style={{ width: '6%' }} />
-            <col style={{ width: '9%' }} />
+            <col style={{ width: '10%' }} />
             <col style={{ width: '5%' }} />
           </colgroup>
           <thead>
@@ -297,9 +292,7 @@ export default function CustomersPage() {
               <th style={th}>Type</th>
               <th style={th}>Gift suggestion</th>
               <th style={th}>Budget</th>
-              <th style={{ ...th, textAlign: 'center' }}>Link</th>
               <th style={th}>PIC</th>
-              <th style={{ ...th, textAlign: 'center' }}>Ảnh</th>
               <th style={{ ...th, textAlign: 'center' }}>eCard</th>
               <th style={{ ...th, textAlign: 'center' }}>Chọn quà</th>
               <th style={th}>Trạng thái</th>
@@ -308,9 +301,9 @@ export default function CustomersPage() {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td style={td} colSpan={18}>Loading…</td></tr>
+              <tr><td style={td} colSpan={16}>Loading…</td></tr>
             ) : visibleCustomers.length === 0 ? (
-              <tr><td style={td} colSpan={18}>No customers found.</td></tr>
+              <tr><td style={td} colSpan={16}>No customers found.</td></tr>
             ) : (
               visibleCustomers.map((c) => (
                 <Fragment key={c.id}>
@@ -336,17 +329,7 @@ export default function CustomersPage() {
                     {c.greetingType === 'gift_visit' ? (giftLabel(c) || '—') : ''}
                   </td>
                   <td style={ellipsisTd}>{c.greetingType === 'gift_visit' ? formatMoney(c.giftBudget) : ''}</td>
-                  <td style={{ ...td, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
-                    {c.greetingType === 'gift_visit' ? <GiftLinkCell url={c.giftLink} /> : null}
-                  </td>
                   <td style={ellipsisTd} title={c.pic}>{c.pic || '—'}</td>
-                  <td style={{ ...td, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
-                    {c.greetingType === 'gift_visit' ? (
-                      <button onClick={() => setViewingGiftPhotos(c)} style={eyeButtonStyle} title="Xem/upload ảnh quà tặng">👁</button>
-                    ) : (
-                      <span style={{ color: 'var(--text-muted)' }}>—</span>
-                    )}
-                  </td>
                   <td style={{ ...td, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
                     <input type="checkbox" checked={c.ecardSent} disabled={!canMarkEcardSent(session)} onChange={() => handleToggleEcard(c)} />
                   </td>
@@ -364,7 +347,7 @@ export default function CustomersPage() {
                 </tr>
                 {openId === c.id && (
                   <tr>
-                    <td colSpan={18} style={{ padding: 0 }}>
+                    <td colSpan={16} style={{ padding: 0 }}>
                       <CustomerDetailPanel
                         customer={c}
                         gifts={gifts}
@@ -425,9 +408,6 @@ export default function CustomersPage() {
           onNext={(n) => setPickingId(n.id)}
         />
       )}
-      {viewingGiftPhotos && (
-        <GiftPhotoModal customer={viewingGiftPhotos} onClose={() => setViewingGiftPhotos(null)} />
-      )}
     </div>
   );
 }
@@ -445,26 +425,6 @@ function genderLabel(gender: Customer['gender']): string {
 
 const STATION_COLORS: Record<Station, string> = { SGN: 'var(--color-secondary)', DAD: '#8E5FD9', HAN: 'var(--color-accent)' };
 
-/** Shows just the word "Link"; clicking opens the saved URL in a new tab.
- * Re-validated here so a bad value in the database can never render as an
- * unsafe link. The cell stops click propagation so opening a link doesn't
- * also open the row's edit form. */
-function GiftLinkCell({ url }: { url?: string }) {
-  const href = normalizeExternalUrl(url);
-  if (!href) return <span style={{ color: 'var(--text-muted)' }}>—</span>;
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      title={href}
-      style={{ color: 'var(--color-secondary)', fontWeight: 600, textDecoration: 'underline' }}
-    >
-      Link
-    </a>
-  );
-}
-
 function StationBadge({ station }: { station: Station }) {
   return <span style={{ padding: '2px 8px', borderRadius: 8, fontSize: 13, color: '#fff', background: STATION_COLORS[station] }}>{station}</span>;
 }
@@ -473,10 +433,6 @@ const th: React.CSSProperties = { padding: '10px 12px', fontWeight: 600, color: 
 const td: React.CSSProperties = { padding: '10px 12px' };
 const ellipsisTd: React.CSSProperties = { padding: '10px 12px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
 const linkBtn: React.CSSProperties = { background: 'none', border: 'none', color: 'var(--color-secondary)', cursor: 'pointer', marginRight: 8, padding: 0, fontSize: 15 };
-const eyeButtonStyle: React.CSSProperties = {
-  width: 30, height: 30, borderRadius: '50%', border: 'none', cursor: 'pointer',
-  background: 'rgba(20,126,147,0.10)', fontSize: 15, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-};
 const primaryButtonStyle: React.CSSProperties = { padding: '10px 16px', background: 'var(--color-primary)', color: '#fff', border: 'none', borderRadius: 10, cursor: 'pointer' };
 const secondaryButtonStyle: React.CSSProperties = { padding: '10px 16px', background: '#eee', color: '#333', border: 'none', borderRadius: 10, cursor: 'pointer' };
 const selectStyle: React.CSSProperties = { padding: 10, borderRadius: 10, border: '1px solid #d0d7e2' };
