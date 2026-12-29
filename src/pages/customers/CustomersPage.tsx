@@ -1,16 +1,18 @@
-import { useEffect, useState, useCallback } from 'react';
+import { Fragment, useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import type { Customer, Department, GreetingType, Station } from '../../types/entities';
+import type { Customer, Department, GiftCatalogItem, GreetingType, Station } from '../../types/entities';
 import { customerService, currentRealYear } from '../../services/customer/customerService';
 import { CustomerFormModal } from '../../components/customer/CustomerFormModal';
 import { CustomerImportModal } from '../../components/customer/CustomerImportModal';
 import { GiftPhotoModal } from '../../components/customer/GiftPhotoModal';
+import { CustomerDetailPanel } from '../../components/customer/CustomerDetailPanel';
+import { giftCatalogService } from '../../services/gift/giftCatalogService';
 import { ExportYearModal } from '../../components/customer/ExportYearModal';
 import { NextYearModal } from '../../components/customer/NextYearModal';
 import { DepartmentBadge } from '../../components/common/DepartmentBadge';
 import { normalizeExternalUrl } from '../../utils/url';
 import { useAuth } from '../../hooks/useAuth';
-import { canEditCustomer, canMarkEcardSent, canMarkGiftGiven, hasPermission } from '../../services/auth/permissions';
+import { canMarkEcardSent, canMarkGiftGiven, hasPermission } from '../../services/auth/permissions';
 
 const MONTHS = [
   { value: 0, label: 'All months' },
@@ -38,9 +40,8 @@ function formatMoney(n?: number): string {
 export default function CustomersPage() {
   const { session } = useAuth();
   // canEdit = MKT-level actions (new, import, delete, next-year list).
-  // Per-row editing is scoped by role/department via canEditCustomer.
+  // Per-customer editing happens in the detail panel (scoped by role/department).
   const canEdit = !!session && hasPermission(session.role, 'customers.edit');
-  const canEditRow = (c: Customer) => canEditCustomer(session, c);
   const [searchParams, setSearchParams] = useSearchParams();
   const focusedCustomerId = searchParams.get('customerId');
 
@@ -59,6 +60,19 @@ export default function CustomersPage() {
   const [viewingGiftPhotos, setViewingGiftPhotos] = useState<Customer | null>(null);
   const [selectedYear, setSelectedYear] = useState<number>(currentRealYear());
   const [availableYears, setAvailableYears] = useState<number[]>([]);
+  const [gifts, setGifts] = useState<GiftCatalogItem[]>([]);
+  const [openId, setOpenId] = useState<string | null>(null);
+  // Staff land on their own customers (PIC = their code); Managers can narrow to their team.
+  const [onlyMine, setOnlyMine] = useState(session?.role === 'staff');
+
+  // Arriving from the Calendar/Dashboard (?customerId=…) opens that customer's details right away.
+  useEffect(() => {
+    if (focusedCustomerId) setOpenId(focusedCustomerId);
+  }, [focusedCustomerId]);
+
+  useEffect(() => {
+    giftCatalogService.list().then(setGifts).catch(() => setGifts([]));
+  }, []);
 
   useEffect(() => {
     customerService.listYears().then((years) => {
@@ -110,6 +124,15 @@ export default function CustomersPage() {
     searchParams.delete('customerId');
     setSearchParams(searchParams);
   }
+
+  const giftNameById = new Map(gifts.map((g) => [g.id, g.name]));
+  const giftLabel = (c: Customer) => (c.giftId && giftNameById.get(c.giftId)) || c.giftSuggestion || '';
+  const myPic = (session?.pic ?? '').trim().toLowerCase();
+  const visibleCustomers = !onlyMine || !session ? customers : customers.filter((c) => (
+    session.role === 'staff'
+      ? !!myPic && (c.pic ?? '').trim().toLowerCase() === myPic
+      : session.role === 'manager' ? (c.department ?? 'COM') === session.department : true
+  ));
 
   async function handleDelete(id: string) {
     if (!confirm('Move this customer to trash?')) return;
@@ -192,10 +215,19 @@ export default function CustomersPage() {
             <input type="checkbox" checked={pendingOnly} onChange={(e) => setPendingOnly(e.target.checked)} />
             Chưa hoàn thành
           </label>
+          {(session?.role === 'staff' || session?.role === 'manager') && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 15 }}>
+              <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />
+              {session.role === 'staff' ? `Chỉ khách của tôi (PIC: ${session.pic || 'chưa có'})` : `Chỉ khách team ${session.department}`}
+            </label>
+          )}
         </div>
       )}
 
-      {session && session.role !== 'staff' && session.role !== 'hr' && <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '0 0 10px' }}>{canEdit ? 'Bấm vào 1 dòng bất kỳ để chỉnh sửa.' : `Bấm vào dòng khách ${session.department ?? ''} để chỉnh sửa. Khách team khác chỉ xem.`}</p>}
+      <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '0 0 10px' }}>Bấm vào một dòng để mở thông tin chi tiết ngay bên dưới.</p>
+      {onlyMine && session?.role === 'staff' && !session.pic && (
+        <p style={{ fontSize: 14, color: '#a35a00' }}>Tài khoản của bạn chưa có mã PIC nên chưa có khách nào hiển thị. Nhờ MKT gán mã PIC ở mục Tài khoản, hoặc bỏ tick "Chỉ khách của tôi" để xem tất cả.</p>
+      )}
 
       <div className="glass-panel" style={{ padding: 0, overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15, tableLayout: 'fixed' }}>
@@ -242,16 +274,16 @@ export default function CustomersPage() {
           <tbody>
             {loading ? (
               <tr><td style={td} colSpan={17}>Loading…</td></tr>
-            ) : customers.length === 0 ? (
+            ) : visibleCustomers.length === 0 ? (
               <tr><td style={td} colSpan={17}>No customers found.</td></tr>
             ) : (
-              customers.map((c) => (
+              visibleCustomers.map((c) => (
+                <Fragment key={c.id}>
                 <tr
-                  key={c.id}
-                  onClick={() => canEditRow(c) && setEditing(c)}
-                  style={{ borderTop: '1px solid #eee', cursor: canEditRow(c) ? 'pointer' : 'default' }}
-                  onMouseEnter={(e) => canEditRow(c) && (e.currentTarget.style.background = 'rgba(20,126,147,0.04)')}
-                  onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                  onClick={() => setOpenId(openId === c.id ? null : c.id)}
+                  style={{ borderTop: '1px solid #eee', cursor: 'pointer', background: openId === c.id ? '#eaf4f6' : undefined }}
+                  onMouseEnter={(e) => { if (openId !== c.id) e.currentTarget.style.background = 'rgba(20,126,147,0.04)'; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.background = openId === c.id ? '#eaf4f6' : 'transparent'; }}
                 >
                   <td style={ellipsisTd} title={c.company}>{c.company || '—'}</td>
                   <td style={ellipsisTd} title={c.fullName}>{c.fullName}</td>
@@ -262,8 +294,8 @@ export default function CustomersPage() {
                   <td style={td}><StationBadge station={c.station} /></td>
                   <td style={td}><DepartmentBadge department={c.department} /></td>
                   <td style={td}>{c.greetingType === 'gift_visit' ? '🎁 Gift' : '💌 eCard'}</td>
-                  <td style={ellipsisTd} title={c.giftSuggestion}>
-                    {c.greetingType === 'gift_visit' ? (c.giftSuggestion || '—') : ''}
+                  <td style={ellipsisTd} title={giftLabel(c)}>
+                    {c.greetingType === 'gift_visit' ? (giftLabel(c) || '—') : ''}
                   </td>
                   <td style={ellipsisTd}>{c.greetingType === 'gift_visit' ? formatMoney(c.giftBudget) : ''}</td>
                   <td style={{ ...td, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
@@ -291,6 +323,18 @@ export default function CustomersPage() {
                     </td>
                   )}
                 </tr>
+                {openId === c.id && (
+                  <tr>
+                    <td colSpan={17} style={{ padding: 0 }}>
+                      <CustomerDetailPanel
+                        customer={c}
+                        gifts={gifts}
+                        onUpdated={(updated) => setCustomers((prev) => prev.map((x) => (x.id === updated.id ? updated : x)))}
+                      />
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))
             )}
           </tbody>

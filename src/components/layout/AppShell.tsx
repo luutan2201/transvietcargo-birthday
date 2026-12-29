@@ -10,6 +10,8 @@ const NAV_ITEMS: Array<{ to: string; label: string; icon: string; permission?: P
   { to: '/dashboard', label: 'Dashboard', icon: '▦' },
   { to: '/calendar', label: 'Calendar', icon: '⊞', permission: 'customers.view' },
   { to: '/customers', label: 'Customers', icon: '◉', permission: 'customers.view' },
+  { to: '/gifts', label: 'Quản lý quà tặng', icon: '❖', permission: 'customers.view' },
+  { to: '/requests', label: 'Yêu cầu chỉnh sửa', icon: '✎', permission: 'requests.view' },
   { to: '/templates', label: 'Templates', icon: '▤', permission: 'templates.view' },
   { to: '/cards', label: 'eCard Generator', icon: '◈', permission: 'card.generate' },
   { to: '/email', label: 'Email Generator', icon: '✉', permission: 'email.generate' },

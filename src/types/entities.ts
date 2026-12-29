@@ -64,10 +64,56 @@ export interface Customer extends BaseEntity {
   pic?: string;
   /** Phòng ban phụ trách khách này (COM hoặc OPS). Không có giá trị → hiểu là COM. */
   department?: Department;
+  /** Manager phụ trách — quản lý trực tiếp của PIC. */
+  manager?: string;
+  /** Ai thanh toán quà: công ty khách, TransViet… (ghi chú tự do). */
+  payer?: string;
+  /** Quà đã chọn từ kho quà (gift_catalog). */
+  giftId?: string;
   /** Marked true once the eCard/email has been sent for the current campaign cycle. */
   ecardSent: boolean;
   /** Marked true once the physical gift has been delivered. Only relevant for gift_visit customers. */
   giftGiven: boolean;
+}
+
+export const GIFT_CATEGORIES = ['Lan', 'Hoa cắm', 'Giỏ trái cây', 'Bánh kem', 'Caravat', 'Rượu', 'Khác'] as const;
+export type GiftCategory = (typeof GIFT_CATEGORIES)[number];
+
+/** A sample gift in the catalog ("Quản lý quà tặng"). */
+export interface GiftCatalogItem {
+  id: string;
+  name: string;
+  category: GiftCategory;
+  price: number;
+  supplier: string;
+  region: Station;
+  /** Storage paths in the gift-catalog bucket; the first is the cover. */
+  imagePaths: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type RequestStatus = 'pending' | 'approved' | 'rejected';
+
+/** A change a Staff member proposes; approved by the department's Manager or MKT. */
+export interface EditRequest {
+  id: string;
+  customerId: string;
+  customerName: string;
+  department: Department;
+  field: string;
+  fieldLabel: string;
+  oldValue: string;
+  newValue: string;
+  oldDisplay: string;
+  newDisplay: string;
+  reason: string;
+  requestedBy?: string;
+  requestedByName: string;
+  status: RequestStatus;
+  resolvedByName?: string;
+  resolvedAt?: string;
+  createdAt: string;
 }
 
 export interface TemplateVersion {

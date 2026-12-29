@@ -14,6 +14,8 @@ import SettingsPage from './pages/settings/SettingsPage';
 import AdminPage from './pages/admin/AdminPage';
 import GuidelinePage from './pages/guideline/GuidelinePage';
 import TrackingPage from './pages/tracking/TrackingPage';
+import GiftCatalogPage from './pages/gifts/GiftCatalogPage';
+import RequestsPage from './pages/requests/RequestsPage';
 
 export default function App() {
   return (
@@ -27,6 +29,11 @@ export default function App() {
           <Route element={<ProtectedRoute requiredPermission="customers.view" />}>
             <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/customers" element={<CustomersPage />} />
+            <Route path="/gifts" element={<GiftCatalogPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute requiredPermission="requests.view" />}>
+            <Route path="/requests" element={<RequestsPage />} />
           </Route>
 
           <Route element={<ProtectedRoute requiredPermission="templates.view" />}>

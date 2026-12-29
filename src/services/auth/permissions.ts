@@ -8,7 +8,8 @@ export type Permission =
   | 'settings.edit' | 'admin.access' | 'backup.manage'
   | 'tracking.manage'
   | 'gifts.manage'
-  | 'requests.review';
+  | 'requests.review'
+  | 'requests.view';
 
 /**
  * Roles (display names in brackets):
@@ -38,10 +39,11 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'tracking.manage',
     'gifts.manage',
     'requests.review',
+    'requests.view',
   ],
   hr: ['customers.view', 'gifts.manage'],
-  manager: ['customers.view', 'requests.review'],
-  staff: ['customers.view'],
+  manager: ['customers.view', 'requests.review', 'requests.view'],
+  staff: ['customers.view', 'requests.view'],
 };
 
 export const ROLE_LABELS: Record<UserRole, string> = {

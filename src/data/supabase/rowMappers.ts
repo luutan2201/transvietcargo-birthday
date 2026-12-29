@@ -1,4 +1,4 @@
-import type { Customer, CardTemplate, Template, Signature, HistoryRecord, GreetingType, Station, GiftPhoto } from '../../types/entities';
+import type { Customer, CardTemplate, Template, Signature, HistoryRecord, GreetingType, Station, GiftPhoto, GiftCatalogItem, GiftCategory, EditRequest, RequestStatus, Department } from '../../types/entities';
 
 /** Postgres uses snake_case; the app's TS types use camelCase. These
  * mappers translate rows in both directions so the rest of the app never
@@ -25,6 +25,9 @@ export interface CustomerRow {
   gift_link: string | null;
   pic: string | null;
   department: string | null;
+  manager: string | null;
+  payer: string | null;
+  gift_id: string | null;
   ecard_sent: boolean;
   gift_given: boolean;
   notes: string | null;
@@ -55,6 +58,9 @@ export function customerFromRow(r: CustomerRow): Customer {
     giftLink: r.gift_link || undefined,
     pic: r.pic ?? undefined,
     department: r.department === 'OPS' ? 'OPS' : 'COM',
+    manager: r.manager ?? undefined,
+    payer: r.payer ?? undefined,
+    giftId: r.gift_id ?? undefined,
     ecardSent: r.ecard_sent,
     giftGiven: r.gift_given,
     notes: r.notes ?? undefined,
@@ -85,6 +91,9 @@ export function customerToRow(c: Partial<Customer>): Partial<CustomerRow> {
   if (c.giftLink !== undefined) row.gift_link = c.giftLink || null;
   if (c.pic !== undefined) row.pic = c.pic || null;
   if (c.department !== undefined) row.department = c.department;
+  if (c.manager !== undefined) row.manager = c.manager || null;
+  if (c.payer !== undefined) row.payer = c.payer || null;
+  if (c.giftId !== undefined) row.gift_id = c.giftId || null;
   if (c.ecardSent !== undefined) row.ecard_sent = c.ecardSent;
   if (c.giftGiven !== undefined) row.gift_given = c.giftGiven;
   if (c.notes !== undefined) row.notes = c.notes ?? null;
@@ -219,6 +228,85 @@ export function giftPhotoFromRow(r: GiftPhotoRow): GiftPhoto {
     customerId: r.customer_id,
     year: r.year,
     imagePath: r.image_path,
+    createdAt: r.created_at,
+  };
+}
+
+export interface GiftCatalogRow {
+  id: string;
+  name: string;
+  category: string;
+  price: number | string;
+  supplier: string;
+  region: Station;
+  image_paths: string[] | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export function giftCatalogFromRow(r: GiftCatalogRow): GiftCatalogItem {
+  return {
+    id: r.id,
+    name: r.name,
+    category: r.category as GiftCategory,
+    price: Number(r.price),
+    supplier: r.supplier,
+    region: r.region,
+    imagePaths: r.image_paths ?? [],
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+export function giftCatalogToRow(g: Partial<Omit<GiftCatalogItem, 'id' | 'createdAt' | 'updatedAt'>>): Partial<GiftCatalogRow> {
+  const row: Partial<GiftCatalogRow> = {};
+  if (g.name !== undefined) row.name = g.name;
+  if (g.category !== undefined) row.category = g.category;
+  if (g.price !== undefined) row.price = g.price;
+  if (g.supplier !== undefined) row.supplier = g.supplier;
+  if (g.region !== undefined) row.region = g.region;
+  if (g.imagePaths !== undefined) row.image_paths = g.imagePaths;
+  return row;
+}
+
+export interface EditRequestRow {
+  id: string;
+  customer_id: string;
+  customer_name: string;
+  department: string;
+  field: string;
+  field_label: string;
+  old_value: string;
+  new_value: string;
+  old_display: string;
+  new_display: string;
+  reason: string;
+  requested_by: string | null;
+  requested_by_name: string;
+  status: RequestStatus;
+  resolved_by_name: string | null;
+  resolved_at: string | null;
+  created_at: string;
+}
+
+export function editRequestFromRow(r: EditRequestRow): EditRequest {
+  return {
+    id: r.id,
+    customerId: r.customer_id,
+    customerName: r.customer_name,
+    department: (r.department === 'OPS' ? 'OPS' : 'COM') as Department,
+    field: r.field,
+    fieldLabel: r.field_label,
+    oldValue: r.old_value,
+    newValue: r.new_value,
+    oldDisplay: r.old_display,
+    newDisplay: r.new_display,
+    reason: r.reason,
+    requestedBy: r.requested_by ?? undefined,
+    requestedByName: r.requested_by_name,
+    status: r.status,
+    resolvedByName: r.resolved_by_name ?? undefined,
+    resolvedAt: r.resolved_at ?? undefined,
     createdAt: r.created_at,
   };
 }
