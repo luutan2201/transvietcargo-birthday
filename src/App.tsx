@@ -16,6 +16,7 @@ import GuidelinePage from './pages/guideline/GuidelinePage';
 import TrackingPage from './pages/tracking/TrackingPage';
 import GiftCatalogPage from './pages/gifts/GiftCatalogPage';
 import RequestsPage from './pages/requests/RequestsPage';
+import PaymentStaffPage from './pages/payers/PaymentStaffPage';
 
 export default function App() {
   return (
@@ -34,6 +35,10 @@ export default function App() {
 
           <Route element={<ProtectedRoute requiredPermission="requests.view" />}>
             <Route path="/requests" element={<RequestsPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute requiredPermission="payers.view" />}>
+            <Route path="/payers" element={<PaymentStaffPage />} />
           </Route>
 
           <Route element={<ProtectedRoute requiredPermission="templates.view" />}>

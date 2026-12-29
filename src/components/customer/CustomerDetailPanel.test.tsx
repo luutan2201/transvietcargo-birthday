@@ -4,9 +4,13 @@ import type { Customer, GiftCatalogItem, Profile } from '../../types/entities';
 
 let profile: Profile;
 vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ session: profile }) }));
-const submitChange = vi.fn();
-vi.mock('../../services/request/editRequestService', () => ({
-  editRequestService: { listForCustomer: vi.fn().mockResolvedValue([]), submitChange: (...a: unknown[]) => submitChange(...a) },
+const submit = vi.fn();
+vi.mock('../../services/request/changeRequestService', async (orig) => ({
+  ...(await orig<typeof import('../../services/request/changeRequestService')>()),
+  changeRequestService: { listForCustomer: vi.fn().mockResolvedValue([]), list: vi.fn().mockResolvedValue([]), submit: (...a: unknown[]) => submit(...a) },
+}));
+vi.mock('../../services/feedback/giftFeedbackService', () => ({
+  giftFeedbackService: { listForCustomer: vi.fn().mockResolvedValue([]), add: vi.fn() },
 }));
 vi.mock('../../services/gift/giftPhotoService', () => ({
   giftPhotoService: { listByCustomer: vi.fn().mockResolvedValue([]), getImageUrl: () => '', upload: vi.fn(), delete: vi.fn() },
@@ -26,65 +30,96 @@ const customer = {
 const lan: GiftCatalogItem = { id: 'g1', name: 'Lan hồ điệp 6 cành', category: 'Lan', price: 1800000, supplier: 'NCC A', region: 'SGN', imagePaths: ['lan.jpg'], createdAt: '', updatedAt: '' };
 const rose: GiftCatalogItem = { id: 'g2', name: 'Hoa cắm hồng', category: 'Hoa cắm', price: 1200000, supplier: 'NCC A', region: 'SGN', imagePaths: [], createdAt: '', updatedAt: '' };
 
-const as = (role: Profile['role'], department?: Profile['department']): Profile => ({ id: 'u', email: 'u@x.vn', displayName: 'U', role, department, createdAt: '' });
-const renderPanel = (c: Customer = customer) => render(<CustomerDetailPanel customer={c} gifts={[lan, rose]} onUpdated={vi.fn()} />);
+const as = (role: Profile['role'], department?: Profile['department'], extra: Partial<Profile> = {}): Profile => ({ id: 'u', email: 'u@x.vn', displayName: 'U', role, department, createdAt: '', ...extra });
+const win = { from: '2026-11-01', to: '2026-12-31' };
+// Gift day is 2027-01-01 (Fri); the request lock starts 7 days before.
+const renderPanel = (c: Customer = customer, today = '2026-12-01') =>
+  render(<CustomerDetailPanel customer={c} gifts={[lan, rose]} giftWindow={win} today={today} payers={[]} onUpdated={vi.fn()} />);
 
-beforeEach(() => { submitChange.mockReset(); });
+beforeEach(() => { submit.mockReset(); });
 
 describe('CustomerDetailPanel', () => {
-  it('MKT edits directly', async () => {
+  it('shows the three tabs', async () => {
+    profile = as('mkt');
+    renderPanel();
+    expect((await screen.findAllByText('Thông tin khách hàng')).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Đề xuất quà tặng/)).toBeTruthy();
+    expect(screen.getByText(/Góp ý/)).toBeTruthy();
+  });
+
+  it('MKT edits directly and uploads the real photo', async () => {
     profile = as('mkt');
     renderPanel();
     expect((await screen.findAllByText('Sửa')).length).toBeGreaterThan(5);
-    expect(screen.queryByText('Đề xuất sửa')).toBeNull();
+    expect(screen.queryByText('✎ Chỉnh sửa')).toBeNull();
     expect(screen.getByText('Tải ảnh lên')).toBeTruthy();
   });
 
-  it('Admin (HR) sees no edit buttons but can upload the real photo', async () => {
+  it('Admin edits only the receive date and uploads the photo', async () => {
     profile = as('hr');
     renderPanel();
-    await screen.findByText('Thông tin chi tiết');
-    expect(screen.queryByText('Sửa')).toBeNull();
-    expect(screen.queryByText('Đề xuất sửa')).toBeNull();
+    expect((await screen.findAllByText('Sửa')).length).toBe(1);
     expect(screen.getByText('Tải ảnh lên')).toBeTruthy();
   });
 
-  it('a Manager cannot edit the other department', async () => {
+  it('BOD and a Manager of the other department only look', async () => {
+    profile = as('bod');
+    const { unmount } = renderPanel();
+    await screen.findAllByText('Thông tin khách hàng');
+    expect(screen.queryByText('Sửa')).toBeNull();
+    expect(screen.queryByText('✎ Chỉnh sửa')).toBeNull();
+    unmount();
     profile = as('manager', 'OPS');
     renderPanel();
-    await screen.findByText('Thông tin chi tiết');
-    expect(screen.queryByText('Sửa')).toBeNull();
+    await screen.findAllByText('Thông tin khách hàng');
+    expect(screen.queryByText('✎ Chỉnh sửa')).toBeNull();
     expect(screen.queryByText('Tải ảnh lên')).toBeNull();
   });
 
-  it('Staff must give a reason and the change goes through submitChange as a proposal', async () => {
-    profile = as('staff', 'COM');
-    submitChange.mockResolvedValue(null);
+  it('Staff of the department can press Chỉnh sửa before the lock', async () => {
+    profile = as('manager', 'COM');
     renderPanel();
-    const buttons = await screen.findAllByText('Đề xuất sửa');
-    fireEvent.click(buttons[0]);
-    fireEvent.change(screen.getByDisplayValue('Lê Long Phụng'), { target: { value: 'Lê Phụng' } });
-    fireEvent.change(screen.getByPlaceholderText('Lý do thay đổi (bắt buộc)'), { target: { value: 'Khách đổi tên' } });
-    fireEvent.click(screen.getByText('Gửi yêu cầu'));
-    await waitFor(() => expect(submitChange).toHaveBeenCalled());
-    const [, , field, raw, , reason] = submitChange.mock.calls[0];
-    expect([field, raw, reason]).toEqual(['fullName', 'Lê Phụng', 'Khách đổi tên']);
-    expect(await screen.findByText(/Đã gửi yêu cầu cho Manager COM/)).toBeTruthy();
+    const btn = await screen.findByText('✎ Chỉnh sửa');
+    expect((btn as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('the gift dropdown lists samples with the budget filter and picks one', async () => {
-    profile = as('mkt');
-    submitChange.mockResolvedValue({ ...customer, giftId: 'g1' });
+  it('Chỉnh sửa is locked within 7 days of the gift date', async () => {
+    profile = as('manager', 'COM');
+    renderPanel(customer, '2026-12-28');
+    const btn = await screen.findByText('✎ Chỉnh sửa');
+    expect((btn as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/Đã khóa từ/)).toBeTruthy();
+  });
+
+  it('the request form sends a typed request through changeRequestService.submit', async () => {
+    profile = as('manager', 'COM');
+    submit.mockResolvedValue(null);
     renderPanel();
-    fireEvent.click(await screen.findByText(/Chọn quà tặng: Lan/));
-    expect(screen.getByText('Lan hồ điệp 6 cành')).toBeTruthy();
-    expect(screen.getByText('Hoa cắm hồng')).toBeTruthy();
-    fireEvent.click(screen.getByText('Lan', { selector: 'button' }));
-    expect(screen.queryByText('Hoa cắm hồng')).toBeNull();
-    fireEvent.click(screen.getByText('Lan hồ điệp 6 cành'));
-    await waitFor(() => expect(submitChange).toHaveBeenCalled());
-    expect(submitChange.mock.calls[0][2]).toBe('giftId');
-    expect(submitChange.mock.calls[0][3]).toBe('g1');
+    fireEvent.click(await screen.findByText('✎ Chỉnh sửa'));
+    fireEvent.change(screen.getByDisplayValue('Sửa thông tin khách'), { target: { value: 'other' } });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Khách chuyển công ty' } });
+    fireEvent.click(screen.getByText('Gửi yêu cầu'));
+    await waitFor(() => expect(submit).toHaveBeenCalled());
+    const input = submit.mock.calls[0][2];
+    expect(input.type).toBe('other');
+    expect(input.detail).toBe('Khách chuyển công ty');
+    expect(await screen.findByText(/Đã gửi yêu cầu cho MKT/)).toBeTruthy();
+  });
+
+  it('the gift tab shows only gifts within budget and an appointed picker can choose while the window is open', async () => {
+    profile = as('staff', 'COM', { pic: 'Cris', giftPicker: true });
+    renderPanel({ ...customer, pic: 'Cris' });
+    fireEvent.click(await screen.findByText(/Đề xuất quà tặng/));
+    expect(await screen.findByText('Lan hồ điệp 6 cành')).toBeTruthy();
+    expect(screen.getAllByText('Chọn quà này').length).toBe(2);
+  });
+
+  it('a plain Staff sees the gifts but cannot pick', async () => {
+    profile = as('staff', 'COM', { pic: 'Cris' });
+    renderPanel({ ...customer, pic: 'Cris' });
+    fireEvent.click(await screen.findByText(/Đề xuất quà tặng/));
+    await screen.findByText('Lan hồ điệp 6 cành');
+    expect(screen.queryByText('Chọn quà này')).toBeNull();
   });
 
   it('shows the picked gift image to everyone', async () => {

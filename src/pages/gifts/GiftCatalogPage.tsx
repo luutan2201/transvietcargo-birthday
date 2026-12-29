@@ -5,6 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { hasPermission } from '../../services/auth/permissions';
 import { filterGifts, giftCatalogService } from '../../services/gift/giftCatalogService';
 import { GiftImage, formatVnd } from '../../components/gift/GiftImage';
+import { GiftWindowPanel } from '../../components/gift/GiftWindowPanel';
 import { GiftFormModal } from '../../components/gift/GiftFormModal';
 
 const PRICE_RANGES: Array<{ value: string; label: string; min?: number; max?: number }> = [
@@ -59,6 +60,8 @@ export default function GiftCatalogPage() {
         <h1 style={{ margin: 0 }}>Quản lý quà tặng <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--text-muted)' }}>· {shown.length} mẫu{canManage ? '' : ' · chỉ xem'}</span></h1>
         {canManage && <button onClick={() => setEditing(null)} style={primaryBtn}>+ Thêm mẫu quà</button>}
       </div>
+
+      <GiftWindowPanel />
 
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '16px 0 10px' }}>
         <input placeholder="Tìm tên quà, nhà cung cấp…" value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: 260, padding: 10, borderRadius: 10, border: '1px solid #d0d7e2' }} />

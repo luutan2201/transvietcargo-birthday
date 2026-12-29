@@ -3,14 +3,15 @@ import { ValidationError } from '../data/errors';
 import { normalizeExternalUrl } from './url';
 
 /**
- * The customer fields that can be edited from the detail panel, either
- * directly (MKT / the department's Manager) or as an edit request
- * (Staff). One definition drives the editor, the request list and the
- * code that applies an approved request, so they can never disagree.
+ * The customer fields that can be edited from the detail panel. MKT edits
+ * them directly (Admin only the receive date); everyone else sends a
+ * "Chỉnh sửa" request that MKT handles. One definition drives the
+ * editor, the request form and the code that applies a finished request,
+ * so they can never disagree.
  *
- * `raw` is the string form of a value (what an <input> holds and what an
- * edit request stores); `toPatch(raw)` turns it into a customer update
- * and throws ValidationError for values that are not acceptable.
+ * `raw` is the string form of a value (what an <input> holds and what a
+ * request stores); `toPatch(raw)` turns it into a customer update and
+ * throws ValidationError for values that are not acceptable.
  */
 export type FieldKind = 'text' | 'email' | 'date' | 'number' | 'select';
 
@@ -21,8 +22,8 @@ export interface FieldDef {
   label: string;
   kind: FieldKind;
   options?: FieldOption[];
-  /** Part of the "Phụ trách và thanh toán" group — the ones the Manager fills in. */
-  managerFills?: boolean;
+  /** Admin (the person who orders gifts) may edit this one directly too. */
+  adminEdits?: boolean;
   read(c: Customer): string;
   toPatch(raw: string): Partial<Customer>;
 }
@@ -61,8 +62,8 @@ export const CUSTOMER_FIELDS: FieldDef[] = [
     },
   },
   { key: 'gender', label: 'Giới tính', kind: 'select', options: GENDERS, read: (c) => c.gender, toPatch: (raw) => ({ gender: raw as Customer['gender'] }) },
-  text('position', 'Chức vụ'),
-  text('company', 'Công ty'),
+  text('position', 'Chức danh'),
+  text('company', 'Tên công ty'),
   {
     key: 'email', label: 'Email', kind: 'email',
     read: (c) => c.email,
@@ -73,7 +74,7 @@ export const CUSTOMER_FIELDS: FieldDef[] = [
     },
   },
   {
-    key: 'birthDate', label: 'Sinh nhật', kind: 'date',
+    key: 'birthDate', label: 'Ngày sinh (DOB)', kind: 'date',
     read: (c) => c.birthDate ?? '',
     toPatch: (raw) => {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) throw new ValidationError('Chọn ngày sinh hợp lệ');
@@ -81,14 +82,22 @@ export const CUSTOMER_FIELDS: FieldDef[] = [
     },
   },
   { key: 'station', label: 'Station', kind: 'select', options: STATIONS, read: (c) => c.station, toPatch: (raw) => ({ station: raw as Customer['station'] }) },
-  { key: 'department', label: 'Department (COM / OPS)', kind: 'select', options: DEPARTMENTS, read: (c) => c.department ?? 'COM', toPatch: (raw) => ({ department: raw as Customer['department'] }) },
+  { key: 'department', label: 'Phòng ban (yêu cầu)', kind: 'select', options: DEPARTMENTS, read: (c) => c.department ?? 'COM', toPatch: (raw) => ({ department: raw as Customer['department'] }) },
   { key: 'greetingType', label: 'Loại chúc mừng', kind: 'select', options: GREETINGS, read: (c) => c.greetingType, toPatch: (raw) => ({ greetingType: raw as Customer['greetingType'] }) },
-  text('pic', 'PIC (nhân viên phụ trách)', { managerFills: true }),
-  text('manager', 'Manager phụ trách (quản lý trực tiếp của PIC)', { managerFills: true }),
-  text('payer', 'Người thanh toán', { managerFills: true }),
-  text('giftSuggestion', 'Ghi chú quà (gợi ý của sales)'),
+  text('pic', 'NV phụ trách (PIC)'),
   {
-    key: 'giftBudget', label: 'Ngân sách (VND)', kind: 'number',
+    key: 'receiveDate', label: 'Ngày nhận hàng (tại cty)', kind: 'date', adminEdits: true,
+    read: (c) => c.receiveDate ?? '',
+    toPatch: (raw) => {
+      if (!raw) return { receiveDate: '' };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) throw new ValidationError('Chọn ngày nhận hàng hợp lệ');
+      return { receiveDate: raw };
+    },
+  },
+  text('giftSuggestion', 'Loại quà'),
+  text('notes', 'Ghi chú'),
+  {
+    key: 'giftBudget', label: 'Giá trị (VND)', kind: 'number',
     read: (c) => (c.giftBudget !== undefined ? String(c.giftBudget) : ''),
     toPatch: (raw) => {
       const n = Number(raw.replace(/[^\d]/g, ''));
@@ -115,18 +124,6 @@ export const CUSTOMER_FIELDS: FieldDef[] = [
   },
 ];
 
-export const GIFT_CANCEL_OPTIONS: FieldOption[] = [
-  { value: 'true', label: 'Không tặng quà' },
-  { value: 'false', label: 'Vẫn tặng quà' },
-];
-
-// Edited through the "Khách không tặng quà" box in the detail panel, not a text field.
-CUSTOMER_FIELDS.push({
-  key: 'giftCancelled', label: 'Không tặng quà', kind: 'select', options: GIFT_CANCEL_OPTIONS,
-  read: (c) => String(!!c.giftCancelled),
-  toPatch: (raw) => ({ giftCancelled: raw === 'true' }),
-});
-
 const BY_KEY = new Map(CUSTOMER_FIELDS.map((f) => [f.key, f]));
 export const getFieldDef = (key: string): FieldDef | undefined => BY_KEY.get(key);
 
@@ -144,8 +141,10 @@ export function displayFieldValue(def: FieldDef, raw: string): string {
 
 /** Sections of the detail panel, in display order (giftId is shown by the gift picker). */
 export const DETAIL_SECTIONS: Array<{ title: string; keys: string[] }> = [
-  { title: 'Thông tin cơ bản', keys: ['fullName', 'gender', 'position', 'company', 'email', 'birthDate'] },
-  { title: 'Phân loại', keys: ['station', 'department', 'greetingType'] },
-  { title: 'Phụ trách và thanh toán', keys: ['pic', 'manager', 'payer'] },
+  { title: 'Thông tin khách hàng', keys: ['fullName', 'gender', 'company', 'birthDate', 'email', 'position'] },
+  { title: 'Phụ trách', keys: ['pic', 'department', 'station', 'greetingType'] },
+  { title: 'Quà tặng', keys: ['receiveDate', 'giftSuggestion', 'giftBudget', 'notes', 'giftLink'] },
 ];
-export const GIFT_FIELD_KEYS = ['giftSuggestion', 'giftBudget', 'giftLink'];
+
+/** The fields someone may ask MKT to change with a "Sửa thông tin khách" request. */
+export const INFO_REQUEST_FIELDS = ['fullName', 'gender', 'company', 'position', 'email', 'birthDate'];

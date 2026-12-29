@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
     if (action === 'create') {
       const { email, password, displayName, role, department, pic } = body;
       if (!email || !password || !displayName || !role) return json({ error: 'Missing required fields' }, 400, corsHeaders);
-      if (!['admin', 'hr', 'manager', 'staff'].includes(role)) return json({ error: 'Invalid role' }, 400, corsHeaders);
+      if (!['admin', 'hr', 'manager', 'staff', 'bod'].includes(role)) return json({ error: 'Invalid role' }, 400, corsHeaders);
       if ((role === 'manager' || role === 'staff') && !['COM', 'OPS'].includes(department)) return json({ error: 'Manager and Staff need a department (COM or OPS)' }, 400, corsHeaders);
       if (String(password).length < 8) return json({ error: 'Password must be at least 8 characters' }, 400, corsHeaders);
 

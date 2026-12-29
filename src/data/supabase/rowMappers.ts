@@ -1,4 +1,4 @@
-import type { Customer, CardTemplate, Template, Signature, HistoryRecord, GreetingType, Station, GiftPhoto, GiftCatalogItem, GiftCategory, EditRequest, RequestStatus, Department } from '../../types/entities';
+import type { Customer, CardTemplate, Template, Signature, HistoryRecord, GreetingType, Station, GiftPhoto, GiftCatalogItem, GiftCategory, ChangeRequest, ChangeType, ChangeStatus, GiftFeedback, PaymentStaff, Department } from '../../types/entities';
 
 /** Postgres uses snake_case; the app's TS types use camelCase. These
  * mappers translate rows in both directions so the rest of the app never
@@ -32,6 +32,7 @@ export interface CustomerRow {
   gift_given: boolean;
   gift_cancelled: boolean | null;
   gift_cancel_reason: string | null;
+  gift_receive_date: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
@@ -67,6 +68,7 @@ export function customerFromRow(r: CustomerRow): Customer {
     giftGiven: r.gift_given,
     giftCancelled: r.gift_cancelled ?? false,
     giftCancelReason: r.gift_cancel_reason ?? undefined,
+    receiveDate: r.gift_receive_date ?? undefined,
     notes: r.notes ?? undefined,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
@@ -102,6 +104,7 @@ export function customerToRow(c: Partial<Customer>): Partial<CustomerRow> {
   if (c.giftGiven !== undefined) row.gift_given = c.giftGiven;
   if (c.giftCancelled !== undefined) row.gift_cancelled = c.giftCancelled;
   if (c.giftCancelReason !== undefined) row.gift_cancel_reason = c.giftCancelReason || null;
+  if (c.receiveDate !== undefined) row.gift_receive_date = c.receiveDate || null;
   if (c.notes !== undefined) row.notes = c.notes ?? null;
   return row;
 }
@@ -275,44 +278,74 @@ export function giftCatalogToRow(g: Partial<Omit<GiftCatalogItem, 'id' | 'create
   return row;
 }
 
-export interface EditRequestRow {
+export interface ChangeRequestRow {
   id: string;
   customer_id: string;
   customer_name: string;
   department: string;
-  field: string;
-  field_label: string;
-  old_value: string;
-  new_value: string;
-  old_display: string;
-  new_display: string;
-  reason: string;
+  type: ChangeType;
+  field: string | null;
+  new_value: string | null;
+  gift_id: string | null;
+  detail: string;
   requested_by: string | null;
   requested_by_name: string;
-  status: RequestStatus;
-  resolved_by_name: string | null;
+  status: ChangeStatus;
+  handled_by_name: string | null;
   resolved_at: string | null;
   created_at: string;
 }
 
-export function editRequestFromRow(r: EditRequestRow): EditRequest {
+export function changeRequestFromRow(r: ChangeRequestRow): ChangeRequest {
   return {
     id: r.id,
     customerId: r.customer_id,
     customerName: r.customer_name,
     department: (r.department === 'OPS' ? 'OPS' : 'COM') as Department,
-    field: r.field,
-    fieldLabel: r.field_label,
-    oldValue: r.old_value,
-    newValue: r.new_value,
-    oldDisplay: r.old_display,
-    newDisplay: r.new_display,
-    reason: r.reason,
+    type: r.type,
+    field: r.field ?? undefined,
+    newValue: r.new_value ?? undefined,
+    giftId: r.gift_id ?? undefined,
+    detail: r.detail,
     requestedBy: r.requested_by ?? undefined,
     requestedByName: r.requested_by_name,
     status: r.status,
-    resolvedByName: r.resolved_by_name ?? undefined,
+    handledByName: r.handled_by_name ?? undefined,
     resolvedAt: r.resolved_at ?? undefined,
+    createdAt: r.created_at,
+  };
+}
+
+export interface GiftFeedbackRow {
+  id: string;
+  customer_id: string;
+  by_name: string;
+  likes: string;
+  dislikes: string;
+  next_gift: string;
+  created_at: string;
+}
+
+export function giftFeedbackFromRow(r: GiftFeedbackRow): GiftFeedback {
+  return { id: r.id, customerId: r.customer_id, byName: r.by_name, likes: r.likes, dislikes: r.dislikes, nextGift: r.next_gift, createdAt: r.created_at };
+}
+
+export interface PaymentStaffRow {
+  id: string;
+  department: string;
+  name: string;
+  phone: string;
+  role: string;
+  created_at: string;
+}
+
+export function paymentStaffFromRow(r: PaymentStaffRow): PaymentStaff {
+  return {
+    id: r.id,
+    department: r.department === 'OPS' ? 'OPS' : 'COM',
+    name: r.name,
+    phone: r.phone,
+    role: r.role === 'Chính' ? 'Chính' : 'Dự phòng',
     createdAt: r.created_at,
   };
 }

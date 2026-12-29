@@ -11,7 +11,7 @@ interface Props {
 
 export function GiftPhotoModal({ customer, onClose }: Props) {
   const { session } = useAuth();
-  const canUpload = canUploadGiftPhoto(session, customer);
+  const canUpload = canUploadGiftPhoto(session);
   const [photos, setPhotos] = useState<GiftPhoto[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);

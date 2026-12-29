@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import type { Customer, Department, GiftCatalogItem, GreetingType, Station } from '../../types/entities';
+import type { Customer, Department, GiftCatalogItem, GreetingType, PaymentStaff, Station } from '../../types/entities';
 import { customerService, currentRealYear } from '../../services/customer/customerService';
 import { CustomerFormModal } from '../../components/customer/CustomerFormModal';
 import { CustomerImportModal } from '../../components/customer/CustomerImportModal';
@@ -11,9 +11,16 @@ import { ExportYearModal } from '../../components/customer/ExportYearModal';
 import { NextYearModal } from '../../components/customer/NextYearModal';
 import { DepartmentBadge } from '../../components/common/DepartmentBadge';
 import { normalizeExternalUrl } from '../../utils/url';
-import { cancelNote } from '../../utils/giftStatus';
+import { cancelNote, giftStatus, isFinished } from '../../utils/giftStatus';
+import { StatusPill } from '../dashboard/DashboardParts';
+import { GiftPickDialog } from '../../components/gift/GiftPickDialog';
+import { giftPhotoRepository } from '../../data/repositories/GiftPhotoRepository';
+import { giftWindowService } from '../../services/gift/giftWindowService';
+import { paymentStaffService } from '../../services/payment/paymentStaffService';
+import { DEFAULT_GIFT_WINDOW } from '../../data/repositories/GiftWindowRepository';
+import { isWindowOpen, todayIso, formatDmy, windowDaysLeft, type GiftWindow } from '../../utils/giftRules';
 import { useAuth } from '../../hooks/useAuth';
-import { canMarkEcardSent, canMarkGiftGiven, hasPermission } from '../../services/auth/permissions';
+import { canMarkEcardSent, canPickGift, hasPermission } from '../../services/auth/permissions';
 
 const MONTHS = [
   { value: 0, label: 'All months' },
@@ -63,6 +70,12 @@ export default function CustomersPage() {
   const [availableYears, setAvailableYears] = useState<number[]>([]);
   const [gifts, setGifts] = useState<GiftCatalogItem[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [giftWindow, setGiftWindow] = useState<GiftWindow>(DEFAULT_GIFT_WINDOW);
+  const [payers, setPayers] = useState<PaymentStaff[]>([]);
+  const [photoIds, setPhotoIds] = useState<Set<string>>(new Set());
+  const [pickingId, setPickingId] = useState<string | null>(null);
+  const today = todayIso();
+  const windowOpen = isWindowOpen(giftWindow, today);
   // Staff land on their own customers (PIC = their code); Managers can narrow to their team.
   const [onlyMine, setOnlyMine] = useState(session?.role === 'staff');
 
@@ -73,6 +86,8 @@ export default function CustomersPage() {
 
   useEffect(() => {
     giftCatalogService.list().then(setGifts).catch(() => setGifts([]));
+    giftWindowService.get().then(setGiftWindow);
+    paymentStaffService.list().then(setPayers).catch(() => setPayers([]));
   }, []);
 
   useEffect(() => {
@@ -113,6 +128,10 @@ export default function CustomersPage() {
     }
     if (department) results = results.filter((c) => (c.department ?? 'COM') === department);
     setCustomers(sortByBirthday(results));
+    const giftIds = results.filter((c) => c.greetingType === 'gift_visit').map((c) => c.id);
+    giftPhotoRepository.listByCustomerIds(giftIds)
+      .then((ph) => setPhotoIds(new Set(ph.filter((x) => x.year === selectedYear).map((x) => x.customerId))))
+      .catch(() => setPhotoIds(new Set()));
     if (!silent) setLoading(false);
   }, [search, birthMonth, station, department, greetingType, pendingOnly, focusedCustomerId, selectedYear]);
 
@@ -128,6 +147,7 @@ export default function CustomersPage() {
 
   const giftNameById = new Map(gifts.map((g) => [g.id, g.name]));
   const isCancelled = (c: Customer) => c.greetingType === 'gift_visit' && !!c.giftCancelled && !c.giftGiven;
+  const refreshPhotos = useCallback(() => reload(true), [reload]);
   const giftLabel = (c: Customer) => (c.giftId && giftNameById.get(c.giftId)) || c.giftSuggestion || '';
   const myPic = (session?.pic ?? '').trim().toLowerCase();
   const visibleCustomers = !onlyMine || !session ? customers : customers.filter((c) => (
@@ -151,11 +171,16 @@ export default function CustomersPage() {
     await customerService.toggleEcardSent(c.id, next);
   }
 
-  async function handleToggleGift(c: Customer) {
-    const next = !c.giftGiven;
-    setCustomers((prev) => prev.map((x) => (x.id === c.id ? { ...x, giftGiven: next } : x)));
-    await customerService.toggleGiftGiven(c.id, next);
+  const patchCustomer = (updated: Customer) => setCustomers((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+
+  async function handlePick(c: Customer, gift: GiftCatalogItem) {
+    patchCustomer(await customerService.update(c.id, { giftId: gift.id }));
   }
+
+  // Customers of the same department that still need a gift picked (for the dialog's progress and "next").
+  const pickingCustomer = pickingId ? customers.find((c) => c.id === pickingId) : undefined;
+  const sameDept = pickingCustomer ? visibleCustomers.filter((c) => c.greetingType === 'gift_visit' && !c.giftCancelled && !c.giftGiven && (c.department ?? 'COM') === (pickingCustomer.department ?? 'COM')) : [];
+  const nextToPick = pickingCustomer ? sameDept.find((c) => c.id !== pickingCustomer.id && !c.giftId) : undefined;
 
   return (
     <div>
@@ -167,6 +192,12 @@ export default function CustomersPage() {
           {canEdit && <button onClick={() => setShowImport(true)} style={secondaryButtonStyle}>Import Excel</button>}
           {canEdit && <button onClick={() => setEditing(null)} style={primaryButtonStyle}>+ New Customer</button>}
         </div>
+      </div>
+
+      <div className="glass-panel" style={{ padding: 10, marginTop: 12, fontSize: 14, background: windowOpen ? 'rgba(29,122,74,0.10)' : 'rgba(0,0,0,0.04)' }}>
+        {windowOpen
+          ? <>Đợt chọn quà đang mở đến hết <strong>{formatDmy(giftWindow.to)}</strong> (còn {windowDaysLeft(giftWindow, today)} ngày). Người chọn quà của từng phòng ban chọn cho khách phòng mình.</>
+          : <>Đợt chọn quà: {formatDmy(giftWindow.from)} đến {formatDmy(giftWindow.to)}. {today < giftWindow.from ? 'Chưa mở.' : 'Đã đóng.'} MKT luôn chọn được.</>}
       </div>
 
       {selectedYear !== currentRealYear() && (
@@ -232,7 +263,7 @@ export default function CustomersPage() {
       )}
 
       <div className="glass-panel" style={{ padding: 0, overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15, tableLayout: 'fixed' }}>
+        <table style={{ width: '100%', minWidth: 1500, borderCollapse: 'collapse', fontSize: 15, tableLayout: 'fixed' }}>
           <colgroup>
             <col style={{ width: '8%' }} />
             <col style={{ width: '10%' }} />
@@ -249,7 +280,8 @@ export default function CustomersPage() {
             <col style={{ width: '7%' }} />
             <col style={{ width: '4%' }} />
             <col style={{ width: '4%' }} />
-            <col style={{ width: '4%' }} />
+            <col style={{ width: '6%' }} />
+            <col style={{ width: '9%' }} />
             <col style={{ width: '5%' }} />
           </colgroup>
           <thead>
@@ -269,23 +301,24 @@ export default function CustomersPage() {
               <th style={th}>PIC</th>
               <th style={{ ...th, textAlign: 'center' }}>Ảnh</th>
               <th style={{ ...th, textAlign: 'center' }}>eCard</th>
-              <th style={{ ...th, textAlign: 'center' }}>Gift</th>
+              <th style={{ ...th, textAlign: 'center' }}>Chọn quà</th>
+              <th style={th}>Trạng thái</th>
               {canEdit && <th style={th}></th>}
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td style={td} colSpan={17}>Loading…</td></tr>
+              <tr><td style={td} colSpan={18}>Loading…</td></tr>
             ) : visibleCustomers.length === 0 ? (
-              <tr><td style={td} colSpan={17}>No customers found.</td></tr>
+              <tr><td style={td} colSpan={18}>No customers found.</td></tr>
             ) : (
               visibleCustomers.map((c) => (
                 <Fragment key={c.id}>
                 <tr
                   onClick={() => setOpenId(openId === c.id ? null : c.id)}
-                  style={{ borderTop: '1px solid #eee', cursor: 'pointer', background: openId === c.id ? '#eaf4f6' : undefined, ...(isCancelled(c) ? { textDecoration: 'line-through', color: '#8a8a8a', opacity: 0.75 } : null) }}
+                  style={{ borderTop: '1px solid #eee', cursor: 'pointer', background: openId === c.id ? '#eaf4f6' : isFinished(c) ? '#eceff0' : undefined, ...(isFinished(c) ? { color: '#8a979c' } : null), ...(isCancelled(c) ? { textDecoration: 'line-through' } : null) }}
                   onMouseEnter={(e) => { if (openId !== c.id) e.currentTarget.style.background = 'rgba(20,126,147,0.04)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.background = openId === c.id ? '#eaf4f6' : 'transparent'; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.background = openId === c.id ? '#eaf4f6' : isFinished(c) ? '#eceff0' : 'transparent'; }}
                 >
                   <td style={ellipsisTd} title={c.company}>{c.company || '—'}</td>
                   <td style={ellipsisTd} title={c.fullName}>
@@ -318,10 +351,11 @@ export default function CustomersPage() {
                     <input type="checkbox" checked={c.ecardSent} disabled={!canMarkEcardSent(session)} onChange={() => handleToggleEcard(c)} />
                   </td>
                   <td style={{ ...td, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
-                    {c.greetingType === 'gift_visit' && (
-                      <input type="checkbox" checked={c.giftGiven} disabled={!canMarkGiftGiven(session) || isCancelled(c)} onChange={() => handleToggleGift(c)} />
+                    {c.greetingType === 'gift_visit' && canPickGift(session, c, windowOpen) && (
+                      <button onClick={() => setPickingId(c.id)} style={{ ...secondaryButtonStyle, padding: '4px 10px', background: c.giftId ? '#e3f4ea' : '#fff3de', fontWeight: 700 }}>{c.giftId ? 'Đổi quà' : 'Chọn quà'}</button>
                     )}
                   </td>
+                  <td style={td}><span style={{ textDecoration: 'none', display: 'inline-block' }}><StatusPill {...giftStatus(c, photoIds.has(c.id))} /></span></td>
                   {canEdit && (
                     <td style={{ ...td, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
                       <button onClick={() => handleDelete(c.id)} style={{ ...linkBtn, color: 'var(--color-danger)' }}>Delete</button>
@@ -330,10 +364,14 @@ export default function CustomersPage() {
                 </tr>
                 {openId === c.id && (
                   <tr>
-                    <td colSpan={17} style={{ padding: 0 }}>
+                    <td colSpan={18} style={{ padding: 0 }}>
                       <CustomerDetailPanel
                         customer={c}
                         gifts={gifts}
+                        giftWindow={giftWindow}
+                        today={today}
+                        payers={payers}
+                        onPhotosChanged={refreshPhotos}
                         onUpdated={(updated) => setCustomers((prev) => prev.map((x) => (x.id === updated.id ? updated : x)))}
                       />
                     </td>
@@ -373,6 +411,18 @@ export default function CustomersPage() {
             setShowNextYear(false);
             customerService.listYears().then((years) => { setAvailableYears(years); setSelectedYear(targetYear); });
           }}
+        />
+      )}
+      {pickingCustomer && (
+        <GiftPickDialog
+          customer={pickingCustomer}
+          gifts={gifts}
+          picked={sameDept.filter((c) => c.giftId).length}
+          total={sameDept.length}
+          next={nextToPick}
+          onPick={(g) => handlePick(pickingCustomer, g)}
+          onClose={() => setPickingId(null)}
+          onNext={(n) => setPickingId(n.id)}
         />
       )}
       {viewingGiftPhotos && (

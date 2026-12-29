@@ -3,12 +3,16 @@ import { useNavigate } from 'react-router-dom';
 import { customerService } from '../../services/customer/customerService';
 import { giftCatalogService } from '../../services/gift/giftCatalogService';
 import { giftPhotoRepository } from '../../data/repositories/GiftPhotoRepository';
-import { editRequestService } from '../../services/request/editRequestService';
+import { changeRequestService } from '../../services/request/changeRequestService';
+import { giftWindowService } from '../../services/gift/giftWindowService';
+import { DEFAULT_GIFT_WINDOW } from '../../data/repositories/GiftWindowRepository';
+import { authService } from '../../services/auth/authService';
+import { formatDmy, isWindowOpen, todayIso, windowDaysLeft, type GiftWindow } from '../../utils/giftRules';
 import { useAuth } from '../../hooks/useAuth';
 import { getTimeBasedGreeting } from '../../utils/greeting';
 import { getTodaysActionList, isPendingToday } from '../../utils/todaysBirthdays';
 import { needsGift, summarizeGifts } from '../../utils/giftStatus';
-import type { Customer, GiftCatalogItem } from '../../types/entities';
+import type { Customer, GiftCatalogItem, Profile } from '../../types/entities';
 import { BirthdayTable, ChartsRow, Panel, StageTiles, StatCard, StatGrid, type BirthdayColumn } from './DashboardParts';
 
 const QUICK_ACTIONS = [
@@ -26,6 +30,9 @@ export default function DashboardPage() {
   const [gifts, setGifts] = useState<GiftCatalogItem[]>([]);
   const [photoIds, setPhotoIds] = useState<Set<string>>(new Set());
   const [pendingRequests, setPendingRequests] = useState(0);
+  const [giftWindow, setGiftWindow] = useState<GiftWindow>(DEFAULT_GIFT_WINDOW);
+  const [pickers, setPickers] = useState<Profile[]>([]);
+  const today = todayIso();
 
   useEffect(() => {
     (async () => {
@@ -42,8 +49,10 @@ export default function DashboardPage() {
       giftPhotoRepository.listByCustomerIds(monthList.filter((c) => c.greetingType === 'gift_visit').map((c) => c.id))
         .then((photos) => setPhotoIds(new Set(photos.map((p) => p.customerId))))
         .catch(() => setPhotoIds(new Set()));
-      editRequestService.list()
-        .then((all) => setPendingRequests(all.filter((r) => r.status === 'pending' && (
+      giftWindowService.get().then(setGiftWindow);
+      authService.listProfiles().then((all) => setPickers(all.filter((p) => p.giftPicker))).catch(() => setPickers([]));
+      changeRequestService.list()
+        .then((all) => setPendingRequests(all.filter((r) => r.status !== 'done' && (
           session?.role === 'mkt' || (session?.role === 'manager' && r.department === session.department) || (session?.role === 'staff' && r.requestedBy === session.id)
         )).length))
         .catch(() => setPendingRequests(0));
@@ -66,6 +75,60 @@ export default function DashboardPage() {
     </div>
   );
 
+  const windowOpen = isWindowOpen(giftWindow, today);
+  const banner = (
+    <div className="glass-panel" style={{ padding: 12, marginBottom: 20, fontSize: 14, background: windowOpen ? 'rgba(29,122,74,0.10)' : 'rgba(0,0,0,0.04)' }}>
+      {windowOpen
+        ? <>🎁 Đợt chọn quà đang mở đến hết <strong>{formatDmy(giftWindow.to)}</strong> (còn {windowDaysLeft(giftWindow, today)} ngày). Mỗi phòng ban chọn xong quà cho khách của mình trong thời gian này.</>
+        : <>🎁 Đợt chọn quà: {formatDmy(giftWindow.from)} đến {formatDmy(giftWindow.to)}. {today < giftWindow.from ? 'Chưa mở.' : 'Đã đóng.'} MKT luôn chọn được.</>}
+    </div>
+  );
+
+  /** Progress of choosing gifts, per department, with the appointed pickers. */
+  const pickProgress = (
+    <Panel title="Tiến độ chọn quà theo phòng ban" hint="Tính trên khách tặng quà trong danh sách năm đang xem.">
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <thead><tr style={{ textAlign: 'left', color: 'var(--text-muted)' }}><th style={{ padding: 8 }}>Phòng ban</th><th style={{ padding: 8 }}>Người chọn quà</th><th style={{ padding: 8 }}>Đã chọn</th><th style={{ padding: 8 }}>Chưa chọn</th></tr></thead>
+          <tbody>
+            {(['COM', 'OPS'] as const).map((d) => {
+              const list = birthdaysThisMonth.filter((c) => needsGift(c) && (c.department ?? 'COM') === d);
+              const names = pickers.filter((p) => p.department === d).map((p) => p.displayName);
+              return (
+                <tr key={d} style={{ borderTop: '1px solid rgba(20,126,147,0.1)' }}>
+                  <td style={{ padding: 8, fontWeight: 700 }}>{d}</td>
+                  <td style={{ padding: 8 }}>{names.length ? names.join(', ') : <span style={{ color: '#a35a00' }}>Chưa chỉ định (MKT chọn thay)</span>}</td>
+                  <td style={{ padding: 8 }}>{list.filter((c) => c.giftId).length}/{list.length}</td>
+                  <td style={{ padding: 8 }}>{list.filter((c) => !c.giftId).length}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
+  );
+
+  // ---- BOD: read-only overview ---------------------------------------------
+  if (role === 'bod') {
+    return (
+      <div>
+        {header}
+        {banner}
+        <StatGrid>
+          <StatCard icon="◉" iconBg="#E3F3F6" iconColor="#147E93" label={`Sinh nhật ${monthLabel.toLowerCase()}`} value={birthdaysThisMonth.length} hint="COM + OPS" />
+          <StatCard icon="🎁" iconBg="#FDEDEA" iconColor="#D8462F" label="Khách tặng quà" value={giftsThisMonth.total} hint={`${giftsThisMonth.noGift} chưa chọn quà`} />
+          <StatCard icon="✔" iconBg="#E1F5E4" iconColor="#1E7B2C" label="Đã Hoàn thành" value={`${giftsThisMonth.given}/${giftsThisMonth.total}`} hint="quà đã tặng xong" />
+        </StatGrid>
+        <ChartsRow customers={birthdaysThisMonth} donutTitle="Tiến độ sinh nhật tháng này" />
+        {pickProgress}
+        <Panel title={`Khách sinh nhật ${monthLabel.toLowerCase()} (${birthdaysThisMonth.length})`} hint="Bạn chỉ xem.">
+          <BirthdayTable customers={birthdaysThisMonth} columns={['day', 'name', 'company', 'dept', 'station', 'type', 'gift', 'status']} gifts={gifts} photoIds={photoIds} onOpen={openCustomer} />
+        </Panel>
+      </div>
+    );
+  }
+
   // ---- Admin (HR): gifts to order, grouped by supplier -------------------
   if (role === 'hr') {
     const giftCustomers = birthdaysThisMonth.filter((c) => needsGift(c));
@@ -82,6 +145,7 @@ export default function DashboardPage() {
     return (
       <div>
         {header}
+        {banner}
         <StatGrid>
           <StatCard icon="🎁" iconBg="#FDEDEA" iconColor="#D8462F" label={`Quà cần chuẩn bị (${monthLabel})`} value={giftsThisMonth.total} hint="khách tặng quà" />
           <StatCard icon="⏳" iconBg="#FFF3E0" iconColor="#E08A00" label="Chờ chọn quà" value={giftsThisMonth.noGift} hint="MKT hoặc Manager sẽ chọn" />
@@ -108,6 +172,7 @@ export default function DashboardPage() {
     return (
       <div>
         {header}
+        {banner}
         {!pic && (
           <div className="glass-panel" style={{ padding: 16, marginBottom: 20, background: 'rgba(255,193,7,0.10)', fontSize: 14 }}>
             Tài khoản của bạn chưa có mã PIC nên chưa thể lọc khách của bạn. Nhờ MKT gán mã PIC ở mục Tài khoản.
@@ -116,7 +181,7 @@ export default function DashboardPage() {
         <StatGrid>
           <StatCard icon="◉" iconBg="#E3F3F6" iconColor="#147E93" label="Sinh nhật tháng này" value={mine.length} hint={`khách tôi phụ trách${pic ? ` (PIC: ${session?.pic})` : ''}`} />
           <StatCard icon="🎁" iconBg="#FDEDEA" iconColor="#D8462F" label="Khách tặng quà" value={mineGifts.length} hint={`${mineGifts.filter((c) => !c.giftId).length} chưa chọn quà`} />
-          <StatCard icon="📝" iconBg="#FFF3E0" iconColor="#E08A00" label="Yêu cầu của tôi chờ duyệt" value={pendingRequests} hint={`Manager ${session?.department ?? ''} sẽ duyệt`} />
+          <StatCard icon="📝" iconBg="#FFF3E0" iconColor="#E08A00" label="Yêu cầu của tôi chưa xong" value={pendingRequests} hint="MKT đang tiếp nhận" />
         </StatGrid>
         <ChartsRow customers={mine} donutTitle="Tiến độ khách của tôi" />
         <Panel title={`Khách của tôi sinh nhật ${monthLabel.toLowerCase()} (${mine.length})`} hint="Bấm Mở để xem chi tiết, chọn quà đề xuất hoặc đề xuất chỉnh sửa.">
@@ -133,11 +198,12 @@ export default function DashboardPage() {
     return (
       <div>
         {header}
+        {banner}
         <StatGrid>
           <StatCard icon="◉" iconBg="#E3F3F6" iconColor="#147E93" label={`Sinh nhật ${monthLabel.toLowerCase()} (tất cả)`} value={birthdaysThisMonth.length} hint="COM + OPS" />
           <StatCard icon="🎂" iconBg="#FFF3E0" iconColor="#E08A00" label={`Khách team ${session?.department}`} value={team.length} hint="bạn được chỉnh sửa" />
           <StatCard icon="🎁" iconBg="#FDEDEA" iconColor="#D8462F" label="Team chưa chọn quà" value={teamGifts.noGift} hint={`trên ${teamGifts.total} khách tặng quà`} />
-          <StatCard icon="📝" iconBg="#FFF3E0" iconColor="#E08A00" label="Yêu cầu chờ bạn duyệt" value={pendingRequests} hint={`của team ${session?.department}`} />
+          <StatCard icon="📝" iconBg="#FFF3E0" iconColor="#E08A00" label="Yêu cầu của team chưa xong" value={pendingRequests} hint={`team ${session?.department}, MKT xử lý`} />
         </StatGrid>
         <ChartsRow customers={birthdaysThisMonth} donutTitle="Tiến độ sinh nhật tháng này (tất cả)" />
         <Panel title={`Khách sinh nhật ${monthLabel.toLowerCase()} (${birthdaysThisMonth.length})`} hint={`Bạn xem được tất cả khách, chỉ chỉnh sửa được khách ${session?.department}. Việc gửi eCard do MKT phụ trách.`}>
@@ -151,6 +217,7 @@ export default function DashboardPage() {
   return (
     <div>
       {header}
+      {banner}
 
       {todaysList.length > 0 && (
         <div className="glass-panel" style={{ padding: 24, marginBottom: 28, border: todaysPending.length > 0 ? '2px solid var(--color-warning)' : undefined }}>
@@ -233,10 +300,12 @@ export default function DashboardPage() {
         <StatCard icon="◉" iconBg="#E3F3F6" iconColor="#147E93" label="Tổng khách hàng" value={stats.customers} />
         <StatCard icon="🎂" iconBg="#FFF3E0" iconColor="#E08A00" label="Sinh nhật tháng này" value={birthdaysThisMonth.length} />
         <StatCard icon="🎁" iconBg="#FDEDEA" iconColor="#D8462F" label="Gift visit chờ xử lý" value={stats.pendingGifts} />
-        <StatCard icon="📝" iconBg="#FFF3E0" iconColor="#E08A00" label="Yêu cầu chờ duyệt" value={pendingRequests} hint="từ Staff, Manager sẽ duyệt" />
+        <StatCard icon="📝" iconBg="#FFF3E0" iconColor="#E08A00" label="Yêu cầu mới / đang xử lý" value={pendingRequests} hint="MKT xử lý ở mục Yêu cầu chỉnh sửa" />
       </StatGrid>
 
       <ChartsRow customers={birthdaysThisMonth} donutTitle="Tiến độ sinh nhật tháng này" />
+
+      {pickProgress}
 
       <Panel title="Giám sát quà tặng tháng này" hint="Theo dõi từng bước từ chọn quà, mua quà đến tặng quà.">
         <StageTiles items={[

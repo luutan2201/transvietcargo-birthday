@@ -8,8 +8,8 @@ describe('giftStatus', () => {
   it('walks a gift through its stages', () => {
     expect(giftStatus(c({}), false).label).toBe('Chưa chọn quà');
     expect(giftStatus(c({ giftId: 'g' }), false).label).toBe('Đã chọn quà · chờ mua');
-    expect(giftStatus(c({ giftId: 'g' }), true).label).toBe('Đã mua · có ảnh thực tế');
-    expect(giftStatus(c({ giftId: 'g', giftGiven: true }), true).label).toBe('Đã tặng quà');
+    expect(giftStatus(c({ giftId: 'g' }), true).label).toBe('Có ảnh thực tế · chờ Hoàn thành');
+    expect(giftStatus(c({ giftId: 'g', giftGiven: true }), true).label).toBe('Hoàn thành');
   });
   it('reports eCard-only customers by eCard state', () => {
     expect(giftStatus(c({ greetingType: 'ecard_only' }), false).tone).toBe('warn');
@@ -34,11 +34,11 @@ describe('giftStatus', () => {
   });
   it('a cancelled gift no longer blocks "finished"', () => {
     expect(isFinished(c({ ecardSent: true, giftCancelled: true }))).toBe(true);
-    expect(isFinished(c({ ecardSent: false, giftCancelled: true }))).toBe(false);
+    expect(isFinished(c({ ecardSent: false, giftCancelled: true }))).toBe(true);
   });
-  it('finished means eCard sent and, for gifts, given', () => {
+  it('finished: a gift visit once Hoàn thành (eCard does not matter), an eCard customer once the eCard is sent', () => {
     expect(isFinished(c({ ecardSent: true }))).toBe(false);
-    expect(isFinished(c({ ecardSent: true, giftGiven: true }))).toBe(true);
+    expect(isFinished(c({ giftGiven: true }))).toBe(true);
     expect(isFinished(c({ greetingType: 'ecard_only', ecardSent: true }))).toBe(true);
   });
 });

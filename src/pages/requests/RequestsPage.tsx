@@ -1,28 +1,35 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { EditRequest } from '../../types/entities';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CHANGE_STATUS_LABELS, CHANGE_TYPE_LABELS, type ChangeRequest, type ChangeStatus } from '../../types/entities';
 import { useAuth } from '../../hooks/useAuth';
-import { canResolveRequest } from '../../services/auth/permissions';
-import { editRequestService } from '../../services/request/editRequestService';
+import { canHandleRequests } from '../../services/auth/permissions';
+import { changeRequestService, summarizeRequest } from '../../services/request/changeRequestService';
+import { giftCatalogService } from '../../services/gift/giftCatalogService';
 
-const STATUS_LABEL: Record<EditRequest['status'], string> = { pending: 'Chờ duyệt', approved: 'Đã duyệt', rejected: 'Đã từ chối' };
-const STATUS_STYLE: Record<EditRequest['status'], React.CSSProperties> = {
-  pending: { background: '#fff3de', color: '#a35a00' },
-  approved: { background: '#d8f0e2', color: '#1d6b3f' },
-  rejected: { background: '#f8dede', color: '#a33b3b' },
+const STATUS_STYLE: Record<ChangeStatus, React.CSSProperties> = {
+  new: { background: '#fff3de', color: '#a35a00' },
+  processing: { background: '#e1ecfb', color: '#1d4c9a' },
+  done: { background: '#d8f0e2', color: '#1d6b3f' },
 };
 
-/** Staff see their own requests; a Manager sees (and resolves) their
- * department's; MKT sees and resolves everything. */
+type Filter = 'all' | ChangeStatus;
+
+/**
+ * "Chỉnh sửa" requests. MKT sees and handles all of them (Mới gửi → Đang xử lý →
+ * Đã hoàn thành); a Manager sees their department's; Staff see their own.
+ */
 export default function RequestsPage() {
   const { session } = useAuth();
-  const [requests, setRequests] = useState<EditRequest[]>([]);
+  const [requests, setRequests] = useState<ChangeRequest[]>([]);
+  const [giftNames, setGiftNames] = useState<Record<string, string>>({});
+  const [filter, setFilter] = useState<Filter>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     try {
-      setRequests(await editRequestService.list());
+      setRequests(await changeRequestService.list());
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không tải được yêu cầu');
@@ -31,24 +38,37 @@ export default function RequestsPage() {
     }
   }, []);
   useEffect(() => { reload(); }, [reload]);
+  useEffect(() => {
+    giftCatalogService.list().then((g) => setGiftNames(Object.fromEntries(g.map((x) => [x.id, x.name])))).catch(() => undefined);
+  }, []);
 
-  if (!session) return null;
-  const visible = requests
-    .filter((r) => {
+  const mine = useMemo(() => {
+    if (!session) return [];
+    return requests.filter((r) => {
       if (session.role === 'mkt') return true;
       if (session.role === 'manager') return r.department === session.department;
-      return r.requestedBy === session.id; // staff: only their own
-    })
-    .sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending'));
-  const pending = visible.filter((r) => r.status === 'pending').length;
+      return r.requestedBy === session.id;
+    });
+  }, [requests, session]);
 
-  async function resolve(r: EditRequest, approve: boolean) {
+  if (!session) return null;
+  const handler = canHandleRequests(session);
+  const order: Record<ChangeStatus, number> = { new: 0, processing: 1, done: 2 };
+  const visible = mine.filter((r) => filter === 'all' || r.status === filter).sort((a, b) => order[a.status] - order[b.status] || b.createdAt.localeCompare(a.createdAt));
+  const count = (st: ChangeStatus) => mine.filter((r) => r.status === st).length;
+
+  async function act(r: ChangeRequest, kind: 'processing' | 'done') {
     if (!session) return;
     setBusyId(r.id);
     setError(null);
+    setNotice(null);
     try {
-      if (approve) await editRequestService.approve(session, r);
-      else await editRequestService.reject(session, r);
+      if (kind === 'processing') {
+        await changeRequestService.startProcessing(session, r);
+        setNotice('Đã tiếp nhận, trạng thái: Đang xử lý.');
+      } else {
+        setNotice(await changeRequestService.complete(session, r));
+      }
       await reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không xử lý được yêu cầu');
@@ -59,11 +79,19 @@ export default function RequestsPage() {
 
   return (
     <div>
-      <h1 style={{ marginBottom: 4 }}>{session.role === 'staff' ? 'Yêu cầu của tôi' : 'Yêu cầu chỉnh sửa'}</h1>
-      <p style={{ margin: '0 0 16px', color: 'var(--text-muted)' }}>
-        {pending} đang chờ duyệt{session.role === 'manager' ? ` · team ${session.department}` : ''}
+      <h1 style={{ marginBottom: 4 }}>{handler ? 'Yêu cầu chỉnh sửa' : session.role === 'staff' ? 'Yêu cầu của tôi' : `Yêu cầu của team ${session.department}`}</h1>
+      <p style={{ margin: '0 0 14px', color: 'var(--text-muted)' }}>
+        {handler
+          ? 'Staff và Manager gửi yêu cầu, MKT tiếp nhận rồi cập nhật trạng thái. Khi bấm Đã hoàn thành, thay đổi có cấu trúc (sửa thông tin, đổi quà, không tặng) tự áp dụng vào khách.'
+          : 'Yêu cầu gửi từ nút Chỉnh sửa trong chi tiết khách. MKT sẽ tiếp nhận và cập nhật trạng thái.'}
       </p>
-      {error && <p style={{ color: 'var(--color-danger)' }}>{error}</p>}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+        {([['all', `Tất cả (${mine.length})`], ['new', `${CHANGE_STATUS_LABELS.new} (${count('new')})`], ['processing', `${CHANGE_STATUS_LABELS.processing} (${count('processing')})`], ['done', `${CHANGE_STATUS_LABELS.done} (${count('done')})`]] as Array<[Filter, string]>).map(([k, label]) => (
+          <button key={k} onClick={() => setFilter(k)} style={chip(filter === k)}>{label}</button>
+        ))}
+      </div>
+      {error && <p role="alert" style={{ color: 'var(--color-danger)' }}>{error}</p>}
+      {notice && <p role="status" style={{ color: '#1d6b3f' }}>{notice}</p>}
       {loading ? <p>Đang tải…</p> : visible.length === 0 ? (
         <div className="glass-panel" style={{ padding: 22, color: 'var(--text-muted)' }}>Chưa có yêu cầu nào.</div>
       ) : (
@@ -71,25 +99,17 @@ export default function RequestsPage() {
           {visible.map((r) => (
             <div key={r.id} className="glass-panel" style={{ padding: '14px 16px', display: 'flex', gap: 14, flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ flex: '1 1 340px', minWidth: 0 }}>
-                <strong>{r.customerName} · {r.fieldLabel}</strong> <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>({r.department})</span>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '4px 0' }}>
-                  <span style={{ color: '#8a4b4b', textDecoration: 'line-through' }}>{r.oldDisplay}</span>
-                  <span>→</span>
-                  <strong style={{ color: '#1d6b3f' }}>{r.newDisplay}</strong>
-                </div>
+                <strong>{r.customerName} · {CHANGE_TYPE_LABELS[r.type]}</strong> <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>({r.department})</span>
+                <div style={{ margin: '4px 0' }}>{summarizeRequest(r, giftNames)}</div>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  Lý do: {r.reason || '—'} · Gửi bởi {r.requestedByName} · {new Date(r.createdAt).toLocaleString('vi-VN')}
-                  {r.resolvedByName ? ` · Xử lý bởi ${r.resolvedByName}` : ''}
+                  Gửi bởi {r.requestedByName} · {new Date(r.createdAt).toLocaleString('vi-VN')}
+                  {r.handledByName ? ` · MKT: ${r.handledByName}` : ''}
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <span style={{ ...STATUS_STYLE[r.status], borderRadius: 20, padding: '4px 12px', fontSize: 12, fontWeight: 700 }}>{STATUS_LABEL[r.status]}</span>
-                {r.status === 'pending' && canResolveRequest(session, r.department) && (
-                  <>
-                    <button disabled={busyId === r.id} onClick={() => resolve(r, true)} style={okBtn}>Duyệt</button>
-                    <button disabled={busyId === r.id} onClick={() => resolve(r, false)} style={noBtn}>Từ chối</button>
-                  </>
-                )}
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span style={{ ...STATUS_STYLE[r.status], borderRadius: 20, padding: '4px 12px', fontSize: 12, fontWeight: 700 }}>{CHANGE_STATUS_LABELS[r.status]}</span>
+                {handler && r.status === 'new' && <button disabled={busyId === r.id} onClick={() => act(r, 'processing')} style={blueBtn}>Tiếp nhận · Đang xử lý</button>}
+                {handler && r.status !== 'done' && <button disabled={busyId === r.id} onClick={() => act(r, 'done')} style={okBtn}>Đã hoàn thành</button>}
               </div>
             </div>
           ))}
@@ -99,5 +119,8 @@ export default function RequestsPage() {
   );
 }
 
-const okBtn: React.CSSProperties = { padding: '8px 14px', background: '#1d7a4a', color: '#fff', border: 'none', borderRadius: 8, cursor: 'pointer', fontWeight: 700 };
-const noBtn: React.CSSProperties = { padding: '8px 14px', background: '#fff', color: '#b23b3b', border: '1px solid #e3b4b4', borderRadius: 8, cursor: 'pointer', fontWeight: 700 };
+function chip(on: boolean): React.CSSProperties {
+  return { border: `1px solid ${on ? 'var(--color-primary)' : '#b7d3da'}`, background: on ? 'var(--color-primary)' : '#fff', color: on ? '#fff' : 'var(--color-primary)', borderRadius: 20, padding: '5px 14px', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' };
+}
+const okBtn: React.CSSProperties = { padding: '8px 14px', background: '#1d7a4a', color: '#fff', border: 'none', borderRadius: 8, cursor: 'pointer', fontWeight: 700, fontFamily: 'inherit' };
+const blueBtn: React.CSSProperties = { ...okBtn, background: '#2563eb' };

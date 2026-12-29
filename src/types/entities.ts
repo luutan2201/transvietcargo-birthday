@@ -7,11 +7,14 @@ export type Gender = 'male' | 'female' | 'unknown';
  *           database functions that check role = 'admin' keep working).
  * hr      — "Admin" (Hành chính nhân sự): views customers, uploads real
  *           gift photos, edits the gift catalog. Cannot edit customers.
- * manager — Manager COM / OPS (see Profile.department): edits customers
- *           of their own department and handles that team's requests.
- * staff   — Sales / OPS staff: read-only, proposes edits for approval.
+ * manager — Manager COM / OPS (see Profile.department): sees their team's
+ *           customers; sends "Chỉnh sửa" requests to MKT; may be appointed
+ *           as a gift picker.
+ * staff   — Sales / OPS staff: sees the customers they are PIC of; sends
+ *           "Chỉnh sửa" requests to MKT; may be appointed as a gift picker.
+ * bod     — Ban Giám đốc: read-only overview.
  */
-export type UserRole = 'mkt' | 'hr' | 'manager' | 'staff';
+export type UserRole = 'mkt' | 'hr' | 'manager' | 'staff' | 'bod';
 export type TemplateCategory =
   | 'birthday'
   | 'christmas'
@@ -77,9 +80,11 @@ export interface Customer extends BaseEntity {
   /** Khách giữa năm quyết định không tặng quà nữa. The row is shown struck through, noted as "<dept> yêu cầu không tặng". */
   giftCancelled?: boolean;
   giftCancelReason?: string;
+  /** ISO date "YYYY-MM-DD": when the gift arrives at the company. */
+  receiveDate?: string;
 }
 
-export const GIFT_CATEGORIES = ['Lan', 'Hoa cắm', 'Giỏ trái cây', 'Bánh kem', 'Caravat', 'Rượu', 'Khác'] as const;
+export const GIFT_CATEGORIES = ['Lan', 'Hoa cắm', 'Giỏ trái cây', 'Bánh kem', 'Caravat', 'Rượu', 'Nến thơm', 'Khác'] as const;
 export type GiftCategory = (typeof GIFT_CATEGORIES)[number];
 
 /** A sample gift in the catalog ("Quản lý quà tặng"). */
@@ -96,26 +101,62 @@ export interface GiftCatalogItem {
   updatedAt: string;
 }
 
-export type RequestStatus = 'pending' | 'approved' | 'rejected';
+export type ChangeType = 'info' | 'recipient' | 'gift' | 'staff' | 'cancel' | 'other';
+export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = {
+  info: 'Sửa thông tin khách',
+  recipient: 'Đổi người nhận quà',
+  gift: 'Đổi chủng loại / giá trị quà',
+  staff: 'Đổi NV phụ trách / nhân sự thanh toán',
+  cancel: 'Không tặng quà nữa',
+  other: 'Khác',
+};
+/** new -> processing -> done. MKT moves a request along after receiving it. */
+export type ChangeStatus = 'new' | 'processing' | 'done';
+export const CHANGE_STATUS_LABELS: Record<ChangeStatus, string> = {
+  new: 'Mới gửi',
+  processing: 'Đang xử lý',
+  done: 'Đã hoàn thành',
+};
 
-/** A change a Staff member proposes; approved by the department's Manager or MKT. */
-export interface EditRequest {
+/** A "Chỉnh sửa" request a Staff/Manager sends to MKT. */
+export interface ChangeRequest {
   id: string;
   customerId: string;
   customerName: string;
   department: Department;
-  field: string;
-  fieldLabel: string;
-  oldValue: string;
-  newValue: string;
-  oldDisplay: string;
-  newDisplay: string;
-  reason: string;
+  type: ChangeType;
+  /** For type 'info': the customer field to change and its new value. */
+  field?: string;
+  newValue?: string;
+  /** For type 'gift': the catalog gift the sender would like. */
+  giftId?: string;
+  detail: string;
   requestedBy?: string;
   requestedByName: string;
-  status: RequestStatus;
-  resolvedByName?: string;
+  status: ChangeStatus;
+  handledByName?: string;
   resolvedAt?: string;
+  createdAt: string;
+}
+
+/** "Góp ý" a team member writes after a gift has been given. */
+export interface GiftFeedback {
+  id: string;
+  customerId: string;
+  byName: string;
+  likes: string;
+  dislikes: string;
+  nextGift: string;
+  createdAt: string;
+}
+
+/** Person in charge of paying for gifts — at least 2 per department. */
+export interface PaymentStaff {
+  id: string;
+  department: Department;
+  name: string;
+  phone: string;
+  role: 'Chính' | 'Dự phòng';
   createdAt: string;
 }
 
@@ -230,5 +271,7 @@ export interface Profile {
   department?: Department;
   /** Code written in the customers' PIC column — set for staff. */
   pic?: string;
+  /** Appointed (max 3 per department) to choose gifts during the gift window. */
+  giftPicker?: boolean;
   createdAt: string;
 }

@@ -20,8 +20,9 @@ export function giftStatus(c: Pick<Customer, 'greetingType' | 'ecardSent' | 'gif
   if (c.greetingType !== 'gift_visit') {
     return c.ecardSent ? { label: 'eCard đã gửi', tone: 'ok' } : { label: 'eCard chưa gửi', tone: 'warn' };
   }
-  if (c.giftGiven) return { label: 'Đã tặng quà', tone: 'ok' };
-  if (c.giftId) return hasRealPhoto ? { label: 'Đã mua · có ảnh thực tế', tone: 'info' } : { label: 'Đã chọn quà · chờ mua', tone: 'info' };
+  if (c.giftGiven) return { label: 'Hoàn thành', tone: 'ok' };
+  if (hasRealPhoto) return { label: 'Có ảnh thực tế · chờ Hoàn thành', tone: 'info' };
+  if (c.giftId) return { label: 'Đã chọn quà · chờ mua', tone: 'info' };
   return { label: 'Chưa chọn quà', tone: 'bad' };
 }
 
@@ -52,7 +53,7 @@ export function summarizeGifts(customers: Customer[], photoCustomerIds: Set<stri
   return s;
 }
 
-/** A customer counts as finished when the eCard is sent and, for gift visits, the gift was given. */
+/** Finished = nothing left to do: a gift visit is given ("Hoàn thành") or cancelled; an eCard-only customer has the eCard sent. */
 export function isFinished(c: Customer): boolean {
-  return c.ecardSent && (!needsGift(c) || c.giftGiven);
+  return c.greetingType === 'gift_visit' ? !!c.giftCancelled || c.giftGiven : c.ecardSent;
 }

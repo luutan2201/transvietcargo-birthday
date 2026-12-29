@@ -28,6 +28,7 @@ export function filterGifts(gifts: GiftCatalogItem[], f: GiftFilters): GiftCatal
  * picker opens on the most likely category. */
 export function guessCategory(note?: string): string {
   const t = (note ?? '').toLowerCase();
+  if (t.includes('nến')) return 'Nến thơm';
   if (t.includes('lan')) return 'Lan';
   if (t.includes('trái cây')) return 'Giỏ trái cây';
   if (t.includes('hoa')) return 'Hoa cắm';

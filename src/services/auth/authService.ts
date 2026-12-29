@@ -9,7 +9,7 @@ const logger = createLogger('AuthService');
  * older SQL functions / Edge Functions that check role = 'admin' keep
  * working unchanged. 'user' is the pre-roles-update value for read-only
  * accounts. */
-type DbRole = 'admin' | 'hr' | 'manager' | 'staff' | 'user';
+type DbRole = 'admin' | 'hr' | 'manager' | 'staff' | 'bod' | 'user';
 
 interface ProfileRow {
   id: string;
@@ -18,10 +18,11 @@ interface ProfileRow {
   role: DbRole;
   department: string | null;
   pic: string | null;
+  gift_picker?: boolean | null;
   created_at: string;
 }
 
-const DB_ROLE_FROM_APP: Record<UserRole, DbRole> = { mkt: 'admin', hr: 'hr', manager: 'manager', staff: 'staff' };
+const DB_ROLE_FROM_APP: Record<UserRole, DbRole> = { mkt: 'admin', hr: 'hr', manager: 'manager', staff: 'staff', bod: 'bod' };
 
 function asDepartment(v: string | null): Department | undefined {
   return v === 'COM' || v === 'OPS' ? v : undefined;
@@ -36,6 +37,7 @@ export function profileFromRow(r: ProfileRow): Profile {
   switch (r.role) {
     case 'admin': role = 'mkt'; break;
     case 'hr': role = 'hr'; break;
+    case 'bod': role = 'bod'; break;
     case 'manager':
       role = department ? 'manager' : 'mkt';
       break;
@@ -43,7 +45,8 @@ export function profileFromRow(r: ProfileRow): Profile {
       role = 'staff';
       department = department ?? 'COM';
   }
-  return { id: r.id, email: r.email, displayName: r.display_name, role, department, pic: r.pic ?? undefined, createdAt: r.created_at };
+  const giftPicker = (role === 'manager' || role === 'staff') && !!r.gift_picker;
+  return { id: r.id, email: r.email, displayName: r.display_name, role, department, pic: r.pic ?? undefined, giftPicker, createdAt: r.created_at };
 }
 
 /** Password given to new accounts and set by the "Reset mật khẩu" button. */
@@ -176,13 +179,15 @@ export const authService = {
 
   /** Changes role / department / PIC together (managers and staff need a
    * department; only staff carry a PIC code). */
-  async updateAccess(userId: string, input: { role: UserRole; department?: Department; pic?: string }): Promise<void> {
+  async updateAccess(userId: string, input: { role: UserRole; department?: Department; pic?: string; giftPicker?: boolean }): Promise<void> {
     const needsDept = input.role === 'manager' || input.role === 'staff';
     if (needsDept && !input.department) throw new ValidationError('Manager và Staff cần chọn Department (COM hoặc OPS).');
     const { error } = await supabase.from('profiles').update({
       role: DB_ROLE_FROM_APP[input.role],
       department: needsDept ? input.department : null,
       pic: input.role === 'staff' ? input.pic?.trim() || null : null,
+      // The database trigger refuses a 4th picker in a department.
+      gift_picker: needsDept && !!input.giftPicker,
     }).eq('id', userId);
     if (error) throw new ValidationError(error.message);
   },

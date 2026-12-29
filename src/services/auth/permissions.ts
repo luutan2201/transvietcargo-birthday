@@ -8,26 +8,33 @@ export type Permission =
   | 'settings.edit' | 'admin.access' | 'backup.manage'
   | 'tracking.manage'
   | 'gifts.manage'
-  | 'requests.review'
-  | 'requests.view';
+  | 'requests.handle'
+  | 'requests.view'
+  | 'payers.view'
+  | 'payers.manage';
 
 /**
  * Roles (display names in brackets):
- *  mkt     [MKT]            — full access, the highest authority. Sends
- *                             eCards/emails, supervises gifts, manages
- *                             accounts and the gift catalog.
+ *  mkt     [MKT]            — the person in charge of the app, highest
+ *                             authority. The only one who edits customers
+ *                             directly. Receives and handles every
+ *                             "Chỉnh sửa" request, sends eCards, manages
+ *                             accounts, the gift catalog and the gift
+ *                             window, and may always choose gifts.
  *  hr      [Admin]          — HR/admin: orders gifts. Views customers,
- *                             uploads real gift photos and edits the gift
- *                             catalog. Cannot edit customer information.
- *  manager [Manager COM/OPS] — sees every customer but edits only the
- *                             customers of their own department, picks
- *                             gifts for them and reviews their team's
- *                             edit requests. Does not send eCards.
- *  staff   [Staff]          — sales/ops staff: read-only; proposes edits
- *                             that their department's manager approves.
+ *                             manages the gift catalog with MKT, uploads
+ *                             real gift photos and presses "Hoàn thành".
+ *                             Sets the receive date. Cannot edit customers.
+ *  manager [Manager COM/OPS] — sees their department's customers; sends
+ *                             "Chỉnh sửa" requests to MKT; may be appointed
+ *                             as a gift picker.
+ *  staff   [Staff]          — sales/ops staff: sees the customers they are
+ *                             PIC of; sends "Chỉnh sửa" requests; may be
+ *                             appointed as a gift picker.
+ *  bod     [BOD]            — read-only overview.
  *
- * The per-customer rules (department scoping) live in the can*()
- * helpers below; ROLE_PERMISSIONS only holds role-wide capabilities.
+ * The per-customer rules live in the can*() helpers below;
+ * ROLE_PERMISSIONS only holds role-wide capabilities.
  */
 const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
   mkt: [
@@ -38,12 +45,14 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'settings.edit', 'admin.access', 'backup.manage',
     'tracking.manage',
     'gifts.manage',
-    'requests.review',
+    'requests.handle',
     'requests.view',
+    'payers.view', 'payers.manage',
   ],
-  hr: ['customers.view', 'gifts.manage'],
-  manager: ['customers.view', 'requests.review', 'requests.view'],
+  hr: ['customers.view', 'gifts.manage', 'payers.view'],
+  manager: ['customers.view', 'requests.view'],
   staff: ['customers.view', 'requests.view'],
+  bod: ['customers.view'],
 };
 
 export const ROLE_LABELS: Record<UserRole, string> = {
@@ -51,6 +60,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   hr: 'Admin',
   manager: 'Manager',
   staff: 'Staff',
+  bod: 'BOD',
 };
 
 export function roleLabel(profile: Pick<Profile, 'role' | 'department'>): string {
@@ -67,33 +77,52 @@ export function getPermissions(role: UserRole): Permission[] {
   return ROLE_PERMISSIONS[role] ?? [];
 }
 
-type Who = Pick<Profile, 'role' | 'department'> | null | undefined;
+type Who = Pick<Profile, 'role' | 'department'> & Partial<Pick<Profile, 'pic' | 'giftPicker'>> | null | undefined;
 type CustomerLike = Pick<Customer, 'department'>;
 const deptOf = (c: CustomerLike): Department => c.department ?? 'COM';
+const same = (a?: string, b?: string) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** Edit a customer's information directly (no approval needed). */
-export function canEditCustomer(who: Who, customer: CustomerLike): boolean {
+/** Edit a customer's information directly. Only MKT. */
+export function canEditCustomer(who: Who): boolean {
+  return who?.role === 'mkt';
+}
+
+/** Set the date the gift arrives at the company — MKT asks first, Admin adjusts. */
+export function canEditReceiveDate(who: Who): boolean {
+  return who?.role === 'mkt' || who?.role === 'hr';
+}
+
+/**
+ * Send a "Chỉnh sửa" request to MKT for this customer: Staff for the
+ * customers they are PIC of (or unassigned customers of their
+ * department), Manager for their department's customers.
+ */
+export function canRequestChange(who: Who, customer: CustomerLike & Pick<Customer, 'pic'>): boolean {
   if (!who) return false;
+  if (who.role === 'manager') return who.department === deptOf(customer);
+  if (who.role === 'staff') return same(who.pic, customer.pic) || (!customer.pic?.trim() && who.department === deptOf(customer));
+  return false;
+}
+
+/**
+ * Choose the gift. MKT always can. A department's appointed gift pickers
+ * can only while the gift window is open, and only for their own department.
+ */
+export function canPickGift(who: Who, customer: CustomerLike & Pick<Customer, 'greetingType' | 'giftCancelled' | 'giftGiven'>, windowOpen: boolean): boolean {
+  if (!who) return false;
+  if (customer.greetingType !== 'gift_visit' || customer.giftCancelled || customer.giftGiven) return false;
   if (who.role === 'mkt') return true;
-  return who.role === 'manager' && who.department === deptOf(customer);
-}
-
-/** Staff cannot edit directly but may propose a change for their
- * department's manager to approve. */
-export function canProposeEdit(who: Who, customer: CustomerLike): boolean {
-  return !!who && who.role === 'staff' && who.department === deptOf(customer);
-}
-
-/** Choose (or propose) the gift for a customer. */
-export function canPickGift(who: Who, customer: CustomerLike): boolean {
-  return canEditCustomer(who, customer);
+  return windowOpen && !!who.giftPicker && (who.role === 'manager' || who.role === 'staff') && who.department === deptOf(customer);
 }
 
 /** Upload the real photo of the purchased gift. */
-export function canUploadGiftPhoto(who: Who, customer: CustomerLike): boolean {
-  if (!who) return false;
-  if (who.role === 'mkt' || who.role === 'hr') return true;
-  return who.role === 'manager' && who.department === deptOf(customer);
+export function canUploadGiftPhoto(who: Who): boolean {
+  return who?.role === 'mkt' || who?.role === 'hr';
+}
+
+/** Press "Hoàn thành" once the gift was handed over — needs the real photo first. */
+export function canCompleteGift(who: Who, customer: Pick<Customer, 'greetingType' | 'giftCancelled' | 'giftGiven'>, hasPhoto: boolean): boolean {
+  return canUploadGiftPhoto(who) && customer.greetingType === 'gift_visit' && !customer.giftCancelled && !customer.giftGiven && hasPhoto;
 }
 
 /** Tick "eCard sent" — only MKT sends eCards. */
@@ -101,14 +130,22 @@ export function canMarkEcardSent(who: Who): boolean {
   return who?.role === 'mkt';
 }
 
-/** Tick "gift given" — MKT and HR (the person who buys/delivers). */
-export function canMarkGiftGiven(who: Who): boolean {
-  return who?.role === 'mkt' || who?.role === 'hr';
+/** Mark that a customer will not receive a gift any more (directly). Others ask through "Chỉnh sửa". */
+export function canCancelGift(who: Who): boolean {
+  return who?.role === 'mkt';
 }
 
-/** Approve/reject an edit request raised for a customer of `department`. */
-export function canResolveRequest(who: Who, department: Department): boolean {
-  if (!who) return false;
-  if (who.role === 'mkt') return true;
-  return who.role === 'manager' && who.department === department;
+/** Write "Góp ý" about a customer's gift. Everyone but BOD (view-only). */
+export function canGiveFeedback(who: Who): boolean {
+  return !!who && who.role !== 'bod';
+}
+
+/** Receive requests and move them to "Đang xử lý" / "Đã hoàn thành". */
+export function canHandleRequests(who: Who): boolean {
+  return who?.role === 'mkt';
+}
+
+/** Roles that can be appointed as a department's gift picker. */
+export function canBeGiftPicker(role: UserRole): boolean {
+  return role === 'manager' || role === 'staff';
 }
