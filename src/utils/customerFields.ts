@@ -133,7 +133,8 @@ export function displayFieldValue(def: FieldDef, raw: string): string {
   if (def.options) return def.options.find((o) => o.value === raw)?.label ?? raw;
   if (def.kind === 'date') {
     const [y, m, d] = raw.split('-');
-    return `${d}/${m}/${y}`;
+    // Birthdays are shown as DD/MM only; the year is not needed.
+    return def.key === 'birthDate' ? `${d}/${m}` : `${d}/${m}/${y}`;
   }
   if (def.kind === 'number') return Number(raw).toLocaleString('vi-VN');
   return raw;
