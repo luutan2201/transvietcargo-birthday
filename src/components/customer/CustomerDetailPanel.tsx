@@ -418,20 +418,20 @@ function FieldBox({ def, customer, editable, onSave }: FieldBoxProps) {
 function PayersBox({ department, payers }: { department: string; payers: PaymentStaff[] }) {
   const list = payers.filter((p) => p.department === department);
   return (
-    <div style={{ gridColumn: '1 / -1', background: '#fff', border: '1px solid #d5e5e9', borderRadius: 10, padding: '10px 12px' }}>
-      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 6 }}>Nhân sự phụ trách thanh toán (team {department}, có người dự phòng)</div>
+    <div style={{ background: '#fff', border: '1px solid #d5e5e9', borderRadius: 10, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }} title="Quản lý ở mục Nhân sự thanh toán">
+      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>Nhân sự thanh toán ({department})</div>
       {list.length === 0 ? (
-        <span style={{ color: '#9fb3b9' }}>(chưa có, MKT thêm ở mục Nhân sự thanh toán)</span>
+        <span style={{ color: '#9fb3b9', fontWeight: 600 }}>(chưa có)</span>
       ) : (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           {list.map((p) => (
-            <span key={p.id} style={{ background: p.role === 'Chính' ? '#d8f0e2' : '#e1ecfb', color: p.role === 'Chính' ? '#1d6b3f' : '#1d4c9a', borderRadius: 20, padding: '3px 12px', fontSize: 13, fontWeight: 700 }}>
-              {p.role}: {p.name}{p.phone ? ` · ${p.phone}` : ''}
-            </span>
+            <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 600, minWidth: 0 }}>
+              <span style={{ flexShrink: 0, background: p.role === 'Chính' ? '#d8f0e2' : '#e1ecfb', color: p.role === 'Chính' ? '#1d6b3f' : '#1d4c9a', borderRadius: 20, padding: '0 8px', fontSize: 11, fontWeight: 700 }}>{p.role}</span>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}{p.phone ? ` · ${p.phone}` : ''}</span>
+            </div>
           ))}
         </div>
       )}
-      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>Danh sách này nằm ở mục Nhân sự thanh toán, không nằm trong bảng khách hàng.</div>
     </div>
   );
 }
@@ -440,7 +440,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return (
     <>
       <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', color: 'var(--color-primary)', margin: '0 0 8px' }}>{title}</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10, marginBottom: 16 }}>{children}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10, marginBottom: 16 }}>{children}</div>
     </>
   );
 }
