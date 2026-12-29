@@ -150,10 +150,11 @@ export interface GiftFeedback {
   createdAt: string;
 }
 
-/** Person in charge of paying for gifts — at least 2 per department. */
+/** Person in charge of paying for gifts — at least 2 per department and station. */
 export interface PaymentStaff {
   id: string;
   department: Department;
+  station: Station;
   name: string;
   phone: string;
   role: 'Chính' | 'Dự phòng';

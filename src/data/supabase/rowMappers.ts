@@ -333,6 +333,7 @@ export function giftFeedbackFromRow(r: GiftFeedbackRow): GiftFeedback {
 export interface PaymentStaffRow {
   id: string;
   department: string;
+  station?: string;
   name: string;
   phone: string;
   role: string;
@@ -343,6 +344,7 @@ export function paymentStaffFromRow(r: PaymentStaffRow): PaymentStaff {
   return {
     id: r.id,
     department: r.department === 'OPS' ? 'OPS' : 'COM',
+    station: r.station === 'DAD' ? 'DAD' : r.station === 'HAN' ? 'HAN' : 'SGN',
     name: r.name,
     phone: r.phone,
     role: r.role === 'Chính' ? 'Chính' : 'Dự phòng',

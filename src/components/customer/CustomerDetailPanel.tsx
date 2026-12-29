@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { ChangeRequest, Customer, GiftCatalogItem, GiftFeedback, GiftPhoto, PaymentStaff } from '../../types/entities';
+import { forGroup } from '../../utils/paymentGroups';
+import type { ChangeRequest, Customer, Department, Station, GiftCatalogItem, GiftFeedback, GiftPhoto, PaymentStaff } from '../../types/entities';
 import { CHANGE_STATUS_LABELS, CHANGE_TYPE_LABELS } from '../../types/entities';
 import { useAuth } from '../../hooks/useAuth';
 import {
@@ -228,7 +229,7 @@ export function CustomerDetailPanel({ customer, gifts, giftWindow, today, payers
                 const inline = direct || (def.adminEdits && canEditReceiveDate(session));
                 return <FieldBox key={k} def={def} customer={customer} editable={!!inline} onSave={(raw) => saveField(def, raw)} />;
               })}
-              {s.title === 'Phụ trách' && <PayersBox department={dept} payers={payers} />}
+              {s.title === 'Phụ trách' && <PayersBox department={dept} station={customer.station} payers={payers} />}
             </Section>
           ))}
 
@@ -415,11 +416,11 @@ function FieldBox({ def, customer, editable, onSave }: FieldBoxProps) {
   );
 }
 
-function PayersBox({ department, payers }: { department: string; payers: PaymentStaff[] }) {
-  const list = payers.filter((p) => p.department === department);
+function PayersBox({ department, station, payers }: { department: Department; station: Station; payers: PaymentStaff[] }) {
+  const list = forGroup(payers, department, station);
   return (
     <div style={{ background: '#fff', border: '1px solid #d5e5e9', borderRadius: 10, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }} title="Quản lý ở mục Nhân sự thanh toán">
-      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>Nhân sự thanh toán ({department})</div>
+      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>Nhân sự thanh toán ({department} {station})</div>
       {list.length === 0 ? (
         <span style={{ color: '#9fb3b9', fontWeight: 600 }}>(chưa có)</span>
       ) : (
