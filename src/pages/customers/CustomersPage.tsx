@@ -260,24 +260,24 @@ export default function CustomersPage() {
       )}
 
       <div className="glass-panel" style={{ padding: 0, overflowX: 'auto' }}>
-        <table style={{ width: '100%', minWidth: 1300, borderCollapse: 'collapse', fontSize: 15, tableLayout: 'fixed' }}>
+        <table style={{ width: '100%', minWidth: 1400, borderCollapse: 'collapse', fontSize: 15, tableLayout: 'fixed' }}>
           <colgroup>
+            <col style={{ width: '7%' }} />
             <col style={{ width: '9%' }} />
-            <col style={{ width: '11%' }} />
+            <col style={{ width: '4%' }} />
+            <col style={{ width: '6%' }} />
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '5%' }} />
+            <col style={{ width: '5%' }} />
+            <col style={{ width: '5%' }} />
+            <col style={{ width: '6%' }} />
+            <col style={{ width: '8%' }} />
+            <col style={{ width: '5%' }} />
+            <col style={{ width: '6%' }} />
             <col style={{ width: '4%' }} />
             <col style={{ width: '8%' }} />
-            <col style={{ width: '11%' }} />
-            <col style={{ width: '6%' }} />
-            <col style={{ width: '6%' }} />
-            <col style={{ width: '6%' }} />
-            <col style={{ width: '8%' }} />
-            <col style={{ width: '10%' }} />
-            <col style={{ width: '6%' }} />
-            <col style={{ width: '8%' }} />
-            <col style={{ width: '5%' }} />
-            <col style={{ width: '7%' }} />
-            <col style={{ width: '10%' }} />
-            <col style={{ width: '5%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '4%' }} />
           </colgroup>
           <thead>
             <tr style={{ background: 'rgba(0,59,122,0.06)', textAlign: 'left' }}>
@@ -335,10 +335,10 @@ export default function CustomersPage() {
                   </td>
                   <td style={{ ...td, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
                     {c.greetingType === 'gift_visit' && canPickGift(session, c, windowOpen) && (
-                      <button onClick={() => setPickingId(c.id)} style={{ ...secondaryButtonStyle, padding: '4px 10px', background: c.giftId ? '#e3f4ea' : '#fff3de', fontWeight: 700 }}>{c.giftId ? 'Đổi quà' : 'Chọn quà'}</button>
+                      <button onClick={() => setPickingId(c.id)} style={{ ...secondaryButtonStyle, padding: '5px 10px', background: c.giftId ? '#e3f4ea' : '#fff3de', fontWeight: 700, whiteSpace: 'nowrap', fontSize: 14 }}>{c.giftId ? 'Đổi quà' : 'Chọn quà'}</button>
                     )}
                   </td>
-                  <td style={td}><span style={{ textDecoration: 'none', display: 'inline-block' }}><StatusPill {...giftStatus(c, photoIds.has(c.id))} /></span></td>
+                  <td style={ellipsisTd}><span style={{ textDecoration: 'none', display: 'inline-block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', verticalAlign: 'middle' }}><StatusPill {...giftStatus(c, photoIds.has(c.id))} /></span></td>
                   {canEdit && (
                     <td style={{ ...td, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
                       <button onClick={() => handleDelete(c.id)} style={{ ...linkBtn, color: 'var(--color-danger)' }}>Delete</button>
