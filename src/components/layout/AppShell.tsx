@@ -76,9 +76,9 @@ export function AppShell() {
           ) : (
             <div style={{ width: 44, height: 44, borderRadius: 10, background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 15 }}>TC</div>
           )}
-          <div>
-            <div style={{ fontSize: 18, fontWeight: 700, letterSpacing: 0.3 }}>TransViet Cargo</div>
-            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.65)' }}>Email Campaign Studio</div>
+          <div style={{ minWidth: 0, lineHeight: 1.2, whiteSpace: 'nowrap' }}>
+            <div style={{ fontSize: 19, fontWeight: 800, letterSpacing: 0.4 }}>TVC Birthday</div>
+            <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: 2, textTransform: 'uppercase', color: 'rgba(255,255,255,0.7)', marginTop: 3 }}>Management</div>
           </div>
         </div>
 

@@ -44,7 +44,7 @@ export type PlaceholderKey = (typeof PLACEHOLDER_KEYS)[number];
 export const MAX_SIGNATURE_VERSIONS = 5;
 export const MIN_APP_RESOLUTION = { width: 1366, height: 768 };
 
-export const APP_NAME = 'TransViet Cargo Email Campaign Studio';
+export const APP_NAME = 'TVC Birthday Management';
 
 /** Mandatory CC addresses per the company birthday-email guideline
  * (Quy Trình Handle Sinh Nhật Khách Hàng, mục III.3) — Sales has a
