@@ -35,6 +35,21 @@ describe('changeRequestService.submit', () => {
   });
 });
 
+describe('gift proposals', () => {
+  it('stores free text with a normalized product link', async () => {
+    create.mockResolvedValue({ id: 'r1' });
+    await changeRequestService.submit(staff, customer, { type: 'gift', detail: 'Tặng rượu vang', link: 'shopee.vn/abc' }, '2026-12-01');
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ type: 'gift', detail: 'Tặng rượu vang', newValue: 'https://shopee.vn/abc' }));
+  });
+  it('rejects an invalid link and an empty proposal', async () => {
+    await expect(changeRequestService.submit(staff, customer, { type: 'gift', detail: 'x', link: 'javascript:alert(1)' }, '2026-12-01')).rejects.toThrow();
+    await expect(changeRequestService.submit(staff, customer, { type: 'gift', detail: '' }, '2026-12-01')).rejects.toThrow();
+  });
+  it('is locked within 7 days of the gift date', async () => {
+    await expect(changeRequestService.submit(staff, customer, { type: 'gift', detail: 'x' }, '2026-12-28')).rejects.toThrow();
+  });
+});
+
 describe('changeRequestService handling', () => {
   it('only MKT moves a request to processing', async () => {
     await expect(changeRequestService.startProcessing(staff, { id: 'r', status: 'new' } as never)).rejects.toThrow();

@@ -18,6 +18,7 @@ import { cancelNote } from '../../utils/giftStatus';
 import { GiftGallery } from '../gift/GiftGallery';
 import { GiftImage, formatVnd } from '../gift/GiftImage';
 import { ChangeRequestForm } from './ChangeRequestForm';
+import { GiftProposalBox } from './GiftProposalBox';
 import { GiftPickDialog } from '../gift/GiftPickDialog';
 import { ImageLightbox } from '../common/ImageLightbox';
 import { FeedbackTab } from './FeedbackTab';
@@ -63,6 +64,7 @@ export function CustomerDetailPanel({ customer, gifts, giftWindow, today, payers
   const [cancelling, setCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [picking, setPicking] = useState(false);
+  const [proposalGiftId, setProposalGiftId] = useState('');
   const [zoomUrl, setZoomUrl] = useState<string | null>(null);
 
   const direct = canEditCustomer(session);
@@ -89,6 +91,7 @@ export function CustomerDetailPanel({ customer, gifts, giftWindow, today, payers
   }, [customer.id]);
   useEffect(() => { loadRequests(); loadPhotos(); loadFeedbacks(); }, [loadRequests, loadPhotos, loadFeedbacks]);
 
+  const giftRequests = requests.filter((r) => r.type === 'gift');
   const currentPhotos = photos.filter((p) => p.year === customer.year);
   const fail = (err: unknown, fallback: string) => setMessage({ kind: 'error', text: err instanceof Error ? err.message : fallback });
   const ok = (text: string) => setMessage({ kind: 'ok', text });
@@ -104,7 +107,7 @@ export function CustomerDetailPanel({ customer, gifts, giftWindow, today, payers
     await changeRequestService.submit(session, customer, input, today);
     setShowForm(false);
     loadRequests();
-    ok('Đã gửi yêu cầu cho MKT. Trạng thái: Mới gửi.');
+    ok(input.type === 'gift' ? 'Đã gửi đề xuất quà cho MKT. Trạng thái: Mới gửi.' : 'Đã gửi yêu cầu cho MKT. Trạng thái: Mới gửi.');
   }
 
   async function pickGift(gift: GiftCatalogItem) {
@@ -176,7 +179,8 @@ export function CustomerDetailPanel({ customer, gifts, giftWindow, today, payers
   const pickReason = !isGift ? 'Khách này chỉ nhận eCard, không có quà.'
     : customer.giftCancelled ? 'Khách đã được yêu cầu không tặng quà.'
       : customer.giftGiven ? 'Quà đã tặng xong.'
-        : canPick ? ''
+        : canChoose ? ''
+          : canRequest ? (editOpen ? 'Bạn đề xuất quà ở khung bên dưới, MKT sẽ xem và chọn.' : '')
           : session?.role === 'mkt' ? ''
             : (session?.giftPicker && session.department === dept)
               ? `Đợt chọn quà đã đóng (${formatDmy(giftWindow.from)} đến ${formatDmy(giftWindow.to)}), bạn chỉ xem. Muốn đổi quà hãy bấm "Chỉnh sửa" ở tab Thông tin.`
@@ -186,7 +190,7 @@ export function CustomerDetailPanel({ customer, gifts, giftWindow, today, payers
     <div onClick={(e) => e.stopPropagation()} style={{ background: '#f6fbfc', borderTop: '1px dashed #b7d3da', padding: '16px 20px 22px', cursor: 'default', position: 'sticky', left: 0 }}>
       <div style={{ display: 'flex', gap: 6, borderBottom: '1px solid #d5e5e9', marginBottom: 14, flexWrap: 'wrap' }}>
         <TabButton on={tab === 'info'} onClick={() => setTab('info')}>Thông tin khách hàng</TabButton>
-        <TabButton on={tab === 'gift'} onClick={() => setTab('gift')}>Đề xuất quà tặng ({customer.giftId ? 1 : 0})</TabButton>
+        <TabButton on={tab === 'gift'} onClick={() => setTab('gift')}>Đề xuất quà tặng ({giftRequests.length})</TabButton>
         <TabButton on={tab === 'feedback'} onClick={() => setTab('feedback')}>Góp ý ({feedbacks.length})</TabButton>
       </div>
 
@@ -359,11 +363,35 @@ export function CustomerDetailPanel({ customer, gifts, giftWindow, today, payers
             customer={customer}
             gifts={gifts}
             selectedId={customer.giftId}
-            canPick={canChoose}
-            onPick={pickGift}
+            canPick={canChoose || (canRequest && editOpen)}
+            pickLabel={canChoose ? 'Chọn quà này' : 'Đề xuất quà này'}
+            onPick={canChoose ? pickGift : (g) => { setProposalGiftId(g.id); ok(`Đã chọn "${g.name}" làm đề xuất, điền thêm nội dung rồi bấm Gửi đề xuất.`); }}
             initialCategory={guessCategory(customer.giftSuggestion)}
           />
         </>
+      )}
+
+      {tab === 'gift' && canRequest && (
+        <GiftProposalBox customer={customer} gifts={gifts} giftId={proposalGiftId} onGiftChange={setProposalGiftId} open={editOpen} onSubmit={sendRequest} />
+      )}
+      {tab === 'gift' && giftRequests.length > 0 && (
+        <div style={{ marginTop: 16 }}>
+          <div style={cardTitle}>Các đề xuất quà cho khách này ({giftRequests.length})</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {giftRequests.map((r) => (
+              <div key={r.id} style={{ background: '#fff', border: '1px solid #d5e5e9', borderRadius: 10, padding: '10px 14px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{r.requestedByName} · {new Date(r.createdAt).toLocaleDateString('vi-VN')}</span>
+                  <span style={{ ...STATUS_STYLE[r.status], borderRadius: 20, padding: '2px 10px', fontSize: 12, fontWeight: 700 }}>{CHANGE_STATUS_LABELS[r.status]}</span>
+                </div>
+                <div style={{ wordBreak: 'break-word' }}>
+                  {r.giftId ? <strong>{giftNames[r.giftId] ?? '(quà đã bị xóa)'}. </strong> : null}{r.detail}
+                  {r.newValue && <> <a href={r.newValue} target="_blank" rel="noopener noreferrer">Xem link sản phẩm</a></>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
       {tab === 'feedback' && (

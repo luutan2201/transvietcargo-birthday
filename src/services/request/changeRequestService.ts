@@ -4,6 +4,7 @@ import { canHandleRequests, canRequestChange } from '../auth/permissions';
 import { displayFieldValue, getFieldDef, INFO_REQUEST_FIELDS } from '../../utils/customerFields';
 import { isEditOpen } from '../../utils/giftRules';
 import { ValidationError } from '../../data/errors';
+import { normalizeExternalUrl } from '../../utils/url';
 import type { ChangeRequest, ChangeType, Customer, Profile } from '../../types/entities';
 
 export interface ChangeInput {
@@ -13,6 +14,8 @@ export interface ChangeInput {
   value?: string;
   /** type 'gift': catalog gift the sender would like (optional). */
   giftId?: string;
+  /** type 'gift': link to the product being proposed (optional). */
+  link?: string;
   detail: string;
 }
 
@@ -23,8 +26,9 @@ export function summarizeRequest(r: ChangeRequest, giftNames: Record<string, str
     const def = getFieldDef(r.field);
     head = `${def ? def.label : r.field} → ${def ? displayFieldValue(def, r.newValue ?? '') : r.newValue}. `;
   }
-  if (r.type === 'gift' && r.giftId) head = `Đổi sang: ${giftNames[r.giftId] ?? '(quà đã bị xóa)'}. `;
-  return head + r.detail;
+  if (r.type === 'gift' && r.giftId) head = `Đề xuất: ${giftNames[r.giftId] ?? '(quà đã bị xóa)'}. `;
+  const tail = r.type === 'gift' && r.newValue ? ` Link: ${r.newValue}` : '';
+  return (head + r.detail + tail).trim();
 }
 
 export const changeRequestService = {
@@ -48,7 +52,14 @@ export const changeRequestService = {
       def.toPatch(newValue); // validates, e.g. a malformed email
       if (def.read(customer) === newValue) throw new ValidationError('Giá trị mới giống giá trị hiện tại.');
       field = def.key;
-    } else if (!detail && !(input.type === 'gift' && input.giftId)) {
+    } else if (input.type === 'gift') {
+      const link = (input.link ?? '').trim();
+      if (link) {
+        newValue = normalizeExternalUrl(link) ?? undefined;
+        if (!newValue) throw new ValidationError('Link sản phẩm không hợp lệ.');
+      }
+      if (!detail && !input.giftId && !link) throw new ValidationError('Nhập nội dung đề xuất, link sản phẩm hoặc chọn một quà trong kho.');
+    } else if (!detail) {
       throw new ValidationError('Cần nhập nội dung yêu cầu.');
     }
     return changeRequestRepository.create({
@@ -88,6 +99,8 @@ export const changeRequestService = {
     } else if (request.type === 'gift' && request.giftId) {
       await customerService.update(request.customerId, { giftId: request.giftId });
       note += ', quà của khách đã đổi';
+    } else if (request.type === 'gift') {
+      note += '. Đề xuất tự do: MKT chọn quà trong kho hoặc mua theo link rồi cập nhật cho khách';
     } else if (request.type === 'cancel') {
       await customerService.update(request.customerId, { giftCancelled: true, giftCancelReason: request.detail });
       note += `, dòng khách bị gạch ngang kèm ghi chú ${request.department} yêu cầu không tặng`;

@@ -13,6 +13,8 @@ interface Props {
   onPick: (gift: GiftCatalogItem) => void;
   /** Default category filter, e.g. guessed from the department's note. */
   initialCategory?: string;
+  /** Text of the card button; defaults to "Chọn quà này". */
+  pickLabel?: string;
 }
 
 /**
@@ -20,7 +22,7 @@ interface Props {
  * and "Khu vực" filters, and a card per gift (picture, name, supplier,
  * price). Used both in the "Đề xuất quà tặng" tab and in the Chọn quà dialog.
  */
-export function GiftGallery({ customer, gifts, selectedId, canPick, onPick, initialCategory = '' }: Props) {
+export function GiftGallery({ customer, gifts, selectedId, canPick, onPick, initialCategory = '', pickLabel = 'Chọn quà này' }: Props) {
   const [category, setCategory] = useState<string>(initialCategory);
   const [sameStation, setSameStation] = useState(true);
   const [withinBudget, setWithinBudget] = useState(true);
@@ -62,7 +64,7 @@ export function GiftGallery({ customer, gifts, selectedId, canPick, onPick, init
                   onClick={() => onPick(g)}
                   style={{ ...pickBtn, ...(chosen ? { background: '#e3f4ea', color: '#1d6b3f', cursor: 'default' } : null) }}
                 >
-                  {chosen ? '✓ Đang được chọn' : 'Chọn quà này'}
+                  {chosen ? '✓ Đang được chọn' : pickLabel}
                 </button>
               ) : chosen ? (
                 <span style={{ fontSize: 12, fontWeight: 700, color: '#1d6b3f' }}>✓ Đang được chọn</span>
