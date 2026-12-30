@@ -76,7 +76,7 @@ export function GiftFormModal({ gift, suppliers, onClose, onSaved }: Props) {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(90px, 1fr))', gap: 8, margin: '6px 0' }}>
                 {keptImages.map((path) => (
                   <div key={path}>
-                    <GiftImage gift={{ name, imagePaths: [path] }} height={70} rounded={6} />
+                    <GiftImage gift={{ name, imagePaths: [path] }} rounded={6} />
                     <button type="button" onClick={() => setKeptImages((k) => k.filter((p) => p !== path))} style={removeBtn}>Bỏ ảnh</button>
                   </div>
                 ))}

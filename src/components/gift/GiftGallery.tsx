@@ -13,7 +13,6 @@ interface Props {
   onPick: (gift: GiftCatalogItem) => void;
   /** Default category filter, e.g. guessed from the department's note. */
   initialCategory?: string;
-  imageHeight?: number;
 }
 
 /**
@@ -21,7 +20,7 @@ interface Props {
  * and "Khu vực" filters, and a card per gift (picture, name, supplier,
  * price). Used both in the "Đề xuất quà tặng" tab and in the Chọn quà dialog.
  */
-export function GiftGallery({ customer, gifts, selectedId, canPick, onPick, initialCategory = '', imageHeight = 96 }: Props) {
+export function GiftGallery({ customer, gifts, selectedId, canPick, onPick, initialCategory = '' }: Props) {
   const [category, setCategory] = useState<string>(initialCategory);
   const [sameStation, setSameStation] = useState(true);
   const [withinBudget, setWithinBudget] = useState(true);
@@ -47,12 +46,12 @@ export function GiftGallery({ customer, gifts, selectedId, canPick, onPick, init
           Chưa có mẫu phù hợp. Bỏ bớt một bộ lọc, hoặc báo MKT / Admin bổ sung mẫu ở mục Quản lý quà tặng.
         </p>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 12 }}>
         {results.map((g) => {
           const chosen = g.id === selectedId;
           return (
             <div key={g.id} style={{ background: '#fff', border: `2px solid ${chosen ? '#1d7a4a' : '#e0ecef'}`, borderRadius: 12, padding: 10, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-              <GiftImage gift={g} height={imageHeight} />
+              <GiftImage gift={g} />
               <strong style={{ fontSize: 14 }}>{g.name}</strong>
               <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{g.supplier} · {g.region}</span>
               <strong style={{ color: 'var(--color-primary)' }}>{formatVnd(g.price)}</strong>

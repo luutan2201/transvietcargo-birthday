@@ -4,7 +4,7 @@ import type { ChangeRequest, Customer, Department, Station, GiftCatalogItem, Gif
 import { CHANGE_STATUS_LABELS, CHANGE_TYPE_LABELS } from '../../types/entities';
 import { useAuth } from '../../hooks/useAuth';
 import {
-  canCancelGift, canCompleteGift, canEditCustomer, canEditReceiveDate, canGiveFeedback,
+  canCancelGift, canChangeChosenGift, canCompleteGift, canEditCustomer, canEditReceiveDate, canGiveFeedback,
   canPickGift, canRequestChange, canUploadGiftPhoto,
 } from '../../services/auth/permissions';
 import { changeRequestService, summarizeRequest, type ChangeInput } from '../../services/request/changeRequestService';
@@ -18,6 +18,8 @@ import { cancelNote } from '../../utils/giftStatus';
 import { GiftGallery } from '../gift/GiftGallery';
 import { GiftImage, formatVnd } from '../gift/GiftImage';
 import { ChangeRequestForm } from './ChangeRequestForm';
+import { GiftPickDialog } from '../gift/GiftPickDialog';
+import { ImageLightbox } from '../common/ImageLightbox';
 import { FeedbackTab } from './FeedbackTab';
 
 interface Props {
@@ -60,6 +62,8 @@ export function CustomerDetailPanel({ customer, gifts, giftWindow, today, payers
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+  const [picking, setPicking] = useState(false);
+  const [zoomUrl, setZoomUrl] = useState<string | null>(null);
 
   const direct = canEditCustomer(session);
   const canRequest = canRequestChange(session, customer);
@@ -67,6 +71,8 @@ export function CustomerDetailPanel({ customer, gifts, giftWindow, today, payers
   const windowOpen = isWindowOpen(giftWindow, today);
   const canPick = canPickGift(session, customer, windowOpen);
   const canUpload = canUploadGiftPhoto(session);
+  const canChange = canChangeChosenGift(session, customer);
+  const canChoose = canPick || canChange;
   const giftNames = useMemo(() => Object.fromEntries(gifts.map((g) => [g.id, g.name])), [gifts]);
   const selectedGift = gifts.find((g) => g.id === customer.giftId);
   const isGift = customer.greetingType === 'gift_visit';
@@ -106,6 +112,14 @@ export function CustomerDetailPanel({ customer, gifts, giftWindow, today, payers
       onUpdated(await customerService.update(customer.id, { giftId: gift.id }));
       ok(`Đã chọn "${gift.name}" cho ${customer.fullName}. Mọi người đều thấy hình quà này.`);
     } catch (err) { fail(err, 'Không chọn được quà'); }
+  }
+
+  async function clearGift() {
+    if (!confirm('Bỏ quà đã chọn cho khách này?')) return;
+    try {
+      onUpdated(await customerService.update(customer.id, { giftId: '' }));
+      ok('Đã bỏ quà đã chọn. Có thể chọn lại bất cứ lúc nào.');
+    } catch (err) { fail(err, 'Không bỏ được quà'); }
   }
 
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -236,16 +250,20 @@ export function CustomerDetailPanel({ customer, gifts, giftWindow, today, payers
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 16 }}>
             <div style={card}>
               <div style={cardTitle}>Hình ảnh quà đã chọn</div>
-              {selectedGift ? (
-                <>
-                  <GiftImage gift={selectedGift} height={220} />
-                  <div style={{ marginTop: 8 }}>
-                    <strong>{selectedGift.name}</strong>
-                    <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{formatVnd(selectedGift.price)} · {selectedGift.supplier} · {selectedGift.region}</div>
-                  </div>
-                </>
-              ) : (
-                <div style={emptyBox}>Chưa chọn quà</div>
+              <div style={{ maxWidth: 260 }}>
+                {selectedGift ? <GiftImage gift={selectedGift} /> : <div style={{ ...emptyBox, height: 'auto', aspectRatio: '3 / 4' }}>Chưa chọn quà</div>}
+              </div>
+              {selectedGift && (
+                <div style={{ marginTop: 8 }}>
+                  <strong>{selectedGift.name}</strong>
+                  <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{formatVnd(selectedGift.price)} · {selectedGift.supplier} · {selectedGift.region}</div>
+                </div>
+              )}
+              {isGift && canChoose && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+                  <button onClick={() => setPicking(true)} style={{ ...primaryBtn, padding: '6px 14px' }}>{selectedGift ? 'Đổi quà' : 'Chọn quà'}</button>
+                  {selectedGift && canChange && <button onClick={clearGift} style={{ ...secondaryBtn, padding: '6px 14px', color: 'var(--color-danger)' }}>Xóa quà đã chọn</button>}
+                </div>
               )}
               <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '8px 0 0' }}>Mọi người có quyền xem khách này đều thấy hình này.</p>
             </div>
@@ -253,14 +271,18 @@ export function CustomerDetailPanel({ customer, gifts, giftWindow, today, payers
             <div style={card}>
               <div style={cardTitle}>Ảnh thực tế của món quà</div>
               {currentPhotos.length === 0 ? (
-                <div style={emptyBox}>Chưa có ảnh thực tế</div>
+                <div style={{ ...emptyBox, height: 'auto', aspectRatio: '3 / 4', maxWidth: 260 }}>Chưa có ảnh thực tế</div>
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>
                   {currentPhotos.map((p) => (
                     <div key={p.id}>
-                      <a href={giftPhotoService.getImageUrl(p)} target="_blank" rel="noopener noreferrer">
-                        <img src={giftPhotoService.getImageUrl(p)} alt="Ảnh thực tế của quà" style={{ width: '100%', height: 130, objectFit: 'cover', borderRadius: 8, display: 'block' }} />
-                      </a>
+                      <img
+                        src={giftPhotoService.getImageUrl(p)}
+                        alt="Ảnh thực tế của quà"
+                        title="Bấm để xem ảnh lớn"
+                        onClick={() => setZoomUrl(giftPhotoService.getImageUrl(p))}
+                        style={{ width: '100%', aspectRatio: '3 / 4', objectFit: 'cover', borderRadius: 8, display: 'block', cursor: 'zoom-in' }}
+                      />
                       {canUpload && !customer.giftGiven && (
                         <button onClick={() => handleDeletePhoto(p)} style={{ ...linkBtn, color: 'var(--color-danger)', marginTop: 4 }}>Xoá ảnh</button>
                       )}
@@ -318,7 +340,7 @@ export function CustomerDetailPanel({ customer, gifts, giftWindow, today, payers
         <>
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 14 }}>
             <div style={{ ...card, flex: '1 1 320px', display: 'flex', gap: 14 }}>
-              <div style={{ flex: '0 0 96px' }}>{selectedGift ? <GiftImage gift={selectedGift} height={96} /> : <div style={{ ...emptyBox, height: 96 }}>Trống</div>}</div>
+              <div style={{ flex: '0 0 72px' }}>{selectedGift ? <GiftImage gift={selectedGift} /> : <div style={{ ...emptyBox, height: 'auto', aspectRatio: '3 / 4' }}>Trống</div>}</div>
               <div style={{ minWidth: 0 }}>
                 <div style={cardTitle}>Quà đang được chọn</div>
                 <div style={{ fontSize: 16, fontWeight: 700 }}>{selectedGift ? selectedGift.name : 'Chưa chọn quà'}</div>
@@ -337,7 +359,7 @@ export function CustomerDetailPanel({ customer, gifts, giftWindow, today, payers
             customer={customer}
             gifts={gifts}
             selectedId={customer.giftId}
-            canPick={canPick}
+            canPick={canChoose}
             onPick={pickGift}
             initialCategory={guessCategory(customer.giftSuggestion)}
           />
@@ -347,6 +369,16 @@ export function CustomerDetailPanel({ customer, gifts, giftWindow, today, payers
       {tab === 'feedback' && (
         <FeedbackTab feedbacks={feedbacks} canWrite={canGiveFeedback(session)} onSubmit={addFeedback} />
       )}
+
+      {picking && (
+        <GiftPickDialog
+          customer={customer}
+          gifts={gifts}
+          onPick={pickGift}
+          onClose={() => setPicking(false)}
+        />
+      )}
+      {zoomUrl && <ImageLightbox src={zoomUrl} alt="Ảnh thực tế của quà" onClose={() => setZoomUrl(null)} />}
     </div>
   );
 }

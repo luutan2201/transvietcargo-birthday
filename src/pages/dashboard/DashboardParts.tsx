@@ -168,7 +168,7 @@ export function BirthdayTable({ customers, columns, gifts, photoIds, onOpen }: {
               type: isGift ? '🎁 Gift' : '💌 eCard',
               pic: c.pic || '—',
               gift: !isGift ? '—' : g ? (
-                <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span style={{ width: 30, flex: '0 0 30px' }}><GiftImage gift={g} height={30} rounded={6} /></span>{g.name}</span>
+                <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span style={{ width: 30, flex: '0 0 30px' }}><GiftImage gift={g} rounded={6} zoomable={false} /></span>{g.name}</span>
               ) : <span style={{ color: 'var(--text-muted)' }}>Chưa chọn</span>,
               price: g ? formatVnd(g.price) : '—',
               supplier: g?.supplier || '—',

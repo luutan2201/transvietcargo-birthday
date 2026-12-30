@@ -7,13 +7,13 @@ interface Props {
   customer: Customer;
   gifts: GiftCatalogItem[];
   /** Customers of this department that already have a gift / all that need one. */
-  picked: number;
-  total: number;
+  picked?: number;
+  total?: number;
   /** The next customer without a gift, if any. */
   next?: Customer;
   onPick: (gift: GiftCatalogItem) => void;
   onClose: () => void;
-  onNext: (customer: Customer) => void;
+  onNext?: (customer: Customer) => void;
 }
 
 /**
@@ -41,9 +41,11 @@ export function GiftPickDialog({ customer, gifts, picked, total, next, onPick, o
               <span>· {customer.station} · Giá trị <strong>{customer.giftBudget ? customer.giftBudget.toLocaleString('vi-VN') : 'chưa có'}</strong>{customer.giftSuggestion ? ` · Loại quà phòng ban ghi: ${customer.giftSuggestion}` : ''}</span>
             </div>
           </div>
-          <div style={{ fontSize: 14, color: 'var(--text-muted)', textAlign: 'right' }}>
-            Team {customer.department ?? 'COM'}: đã chọn <strong>{picked}/{total}</strong> khách
-          </div>
+          {picked !== undefined && total !== undefined && (
+            <div style={{ fontSize: 14, color: 'var(--text-muted)', textAlign: 'right' }}>
+              Team {customer.department ?? 'COM'}: đã chọn <strong>{picked}/{total}</strong> khách
+            </div>
+          )}
         </div>
 
         {selected && <p style={{ margin: '0 0 10px', fontSize: 14, color: '#1d6b3f' }}>Đang chọn: <strong>{selected.name}</strong></p>}
@@ -59,11 +61,11 @@ export function GiftPickDialog({ customer, gifts, picked, total, next, onPick, o
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16, justifyContent: 'flex-end', alignItems: 'center' }}>
           <button type="button" onClick={onClose} style={ghostBtn}>Xong</button>
-          {next ? (
+          {next && onNext ? (
             <button type="button" onClick={() => onNext(next)} style={primaryBtn}>Xong và chọn cho khách tiếp theo: {next.fullName} ▸</button>
-          ) : (
+          ) : onNext ? (
             <span style={{ fontSize: 13, fontWeight: 700, color: '#1d6b3f' }}>Không còn khách nào chưa có quà</span>
-          )}
+          ) : null}
         </div>
       </div>
     </div>

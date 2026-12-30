@@ -115,6 +115,11 @@ export function canPickGift(who: Who, customer: CustomerLike & Pick<Customer, 'g
   return windowOpen && !!who.giftPicker && (who.role === 'manager' || who.role === 'staff') && who.department === deptOf(customer);
 }
 
+/** Change or remove the gift already chosen for a customer: MKT and Admin. */
+export function canChangeChosenGift(who: Who, customer: Pick<Customer, 'greetingType' | 'giftCancelled' | 'giftGiven'>): boolean {
+  return (who?.role === 'mkt' || who?.role === 'hr') && customer.greetingType === 'gift_visit' && !customer.giftCancelled && !customer.giftGiven;
+}
+
 /** Upload the real photo of the purchased gift. */
 export function canUploadGiftPhoto(who: Who): boolean {
   return who?.role === 'mkt' || who?.role === 'hr';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  canBeGiftPicker, canCancelGift, canCompleteGift, canEditCustomer, canEditReceiveDate, canGiveFeedback,
+  canBeGiftPicker, canCancelGift, canChangeChosenGift, canCompleteGift, canEditCustomer, canEditReceiveDate, canGiveFeedback,
   canHandleRequests, canMarkEcardSent, canPickGift, canRequestChange, canUploadGiftPhoto, hasPermission, roleLabel,
 } from './permissions';
 import { profileFromRow } from './authService';
@@ -45,6 +45,13 @@ describe('role permissions', () => {
     expect(canPickGift(mkt, { ...com, ...gift, giftGiven: true }, true)).toBe(false);
     expect(canPickGift(mkt, { ...com, ...gift, giftCancelled: true }, true)).toBe(false);
     expect(canPickGift(mkt, { ...com, ...gift, greetingType: 'ecard_only' }, true)).toBe(false);
+  });
+
+  it('MKT and Admin can change or remove the chosen gift, others cannot', () => {
+    expect(canChangeChosenGift(mkt, gift)).toBe(true);
+    expect(canChangeChosenGift(hr, gift)).toBe(true);
+    expect(canChangeChosenGift(pickerCom, gift)).toBe(false);
+    expect(canChangeChosenGift(hr, { ...gift, giftGiven: true })).toBe(false);
   });
 
   it('real photo and Hoàn thành: Admin and MKT, and only with a photo', () => {

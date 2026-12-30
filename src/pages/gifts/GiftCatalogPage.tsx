@@ -89,10 +89,10 @@ export default function GiftCatalogPage() {
           {gifts.length === 0 ? (canManage ? 'Kho quà đang trống. Bấm "Thêm mẫu quà" để bắt đầu.' : 'Kho quà đang trống, MKT hoặc Admin sẽ bổ sung mẫu.') : 'Không có mẫu quà nào khớp bộ lọc.'}
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 14 }}>
           {shown.map((g) => (
             <div key={g.id} className="glass-panel" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
-              <GiftImage gift={g} height={150} />
+              <GiftImage gift={g} />
               {g.imagePaths.length > 1 && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{g.imagePaths.length} ảnh</div>}
               <strong>{g.name}</strong>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
