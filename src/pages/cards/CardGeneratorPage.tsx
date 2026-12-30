@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import type { Customer } from '../../types/entities';
-import { customerService } from '../../services/customer/customerService';
 import { cardTemplateService } from '../../services/card/cardTemplateService';
 import type { CardTemplateWithPath } from '../../data/repositories/CardTemplateRepository';
 import { cardGeneratorService, type TextBlockRenderConfig } from '../../services/card/cardRenderService';
 import { buildPlaceholderMap, renderPlaceholders } from '../../utils/placeholderEngine';
 import { CardTemplateEditor } from '../../components/card/CardTemplateEditor';
 import { CustomerPicker } from '../../components/common/CustomerPicker';
+import { useCustomerYear } from '../../hooks/useCustomerYear';
 
 export default function CardGeneratorPage() {
   const [tab, setTab] = useState<'generate' | 'manage'>('generate');
@@ -45,7 +44,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
 
 function GenerateTab() {
   const [searchParams] = useSearchParams();
-  const [customers, setCustomers] = useState<Customer[]>([]);
+  const { year, setYear, yearOptions, customers } = useCustomerYear();
   const [customerId, setCustomerId] = useState(searchParams.get('customerId') ?? '');
   const [templates, setTemplates] = useState<CardTemplateWithPath[]>([]);
   const [templateId, setTemplateId] = useState('');
@@ -56,7 +55,6 @@ function GenerateTab() {
   const customer = customers.find((c) => c.id === customerId);
 
   useEffect(() => {
-    customerService.list({ pageSize: 1000 }).then((r) => setCustomers(r.items));
     cardTemplateService.list().then((r) => setTemplates(r.items));
   }, []);
 
@@ -106,6 +104,11 @@ function GenerateTab() {
   return (
     <div style={{ display: 'flex', gap: 20 }}>
       <div className="glass-panel" style={{ padding: 22, width: 320 }}>
+        <label style={labelStyle}>Năm danh sách
+          <select value={year} onChange={(e) => { setYear(Number(e.target.value)); setCustomerId(''); }} style={inputStyle}>
+            {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
+        </label>
         <label style={labelStyle}>Customer
           <CustomerPicker customers={customers} value={customerId} onChange={setCustomerId} completedField="ecardSent" />
         </label>

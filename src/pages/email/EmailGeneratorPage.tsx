@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import type { Customer, Template } from '../../types/entities';
+import type { Template } from '../../types/entities';
 import type { Language } from '../../config/constants';
-import { customerService } from '../../services/customer/customerService';
 import { templateService } from '../../services/template/templateService';
 import { signatureService } from '../../services/signature/signatureService';
 import { cardTemplateService } from '../../services/card/cardTemplateService';
@@ -15,10 +14,11 @@ import { copyRichHtml } from '../../utils/richClipboard';
 import { openMailto } from '../../utils/mailto';
 import { getEmailCcForStation } from '../../config/constants';
 import { CustomerPicker } from '../../components/common/CustomerPicker';
+import { useCustomerYear } from '../../hooks/useCustomerYear';
 
 export default function EmailGeneratorPage() {
   const [searchParams] = useSearchParams();
-  const [customers, setCustomers] = useState<Customer[]>([]);
+  const { year, setYear, yearOptions, customers } = useCustomerYear();
   const [templates, setTemplates] = useState<Template[]>([]);
   const [cardTemplates, setCardTemplates] = useState<CardTemplateWithPath[]>([]);
   const [customerId, setCustomerId] = useState('');
@@ -36,7 +36,6 @@ export default function EmailGeneratorPage() {
 
   useEffect(() => {
     (async () => {
-      setCustomers((await customerService.list({ pageSize: 1000 })).items);
       const templateList = (await templateService.list()).items;
       setTemplates(templateList);
       setCardTemplates((await cardTemplateService.list()).items);
@@ -126,6 +125,11 @@ export default function EmailGeneratorPage() {
       <p style={{ marginTop: 4, marginBottom: 20 }}>eCard và chữ ký sẽ tự động đính kèm phía dưới nội dung — bấm "Mở trong Outlook" để tự điền người nhận/CC/tiêu đề, rồi Ctrl+V để dán nội dung.</p>
       <div style={{ display: 'flex', gap: 20 }}>
         <div className="glass-panel" style={{ padding: 22, width: 340 }}>
+          <label style={labelStyle}>Năm danh sách
+            <select value={year} onChange={(e) => { setYear(Number(e.target.value)); setCustomerId(''); setRendered(null); }} style={inputStyle}>
+              {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
+            </select>
+          </label>
           <label style={labelStyle}>Customer
             <CustomerPicker customers={customers} value={customerId} onChange={setCustomerId} completedField="ecardSent" />
           </label>
