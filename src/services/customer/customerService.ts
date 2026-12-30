@@ -149,6 +149,7 @@ export const customerService = {
           pic: row.pic ?? existing.pic,
           department: row.department ?? existing.department,
           notes: row.notes ?? existing.notes,
+          receiveDate: greetingType === 'gift_visit' ? (row.receiveDate ?? existing.receiveDate) : undefined,
         });
         results.updated++;
         continue;
@@ -174,6 +175,7 @@ export const customerService = {
         pic: row.pic,
         department: row.department ?? 'COM',
         notes: row.notes,
+        receiveDate: greetingType === 'gift_visit' ? row.receiveDate : undefined,
         ecardSent: false,
         giftGiven: false,
       });

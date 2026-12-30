@@ -93,11 +93,12 @@ describe('parseCustomerFile — Notes column and DD/MM/YYYY birthdays', () => {
   it('reads Ghi chú / Notes and keeps day and month exactly as written', async () => {
     // Text cells (not CSV, where Excel-style parsing would read 05/03 as May 3).
     const result = await parseCustomerFile(xlsxFile([
-      ['Full Name', 'Email', 'Birthday', 'Notes'],
-      ['A', 'a@test.com', '05/03/2026', 'Admin tìm vendor'],
-      ['B', 'b@test.com', '31/01/2026', ''],
+      ['Full Name', 'Email', 'Birthday', 'Notes', 'Ngày nhận hàng'],
+      ['A', 'a@test.com', '05/03/2026', 'Admin tìm vendor', '04/01/2026'],
+      ['B', 'b@test.com', '31/01/2026', '', ''],
     ]));
     expect(result.valid.map((r) => r.birthDate)).toEqual(['2026-03-05', '2026-01-31']);
+    expect(result.valid.map((r) => r.receiveDate)).toEqual(['2026-01-04', undefined]);
     expect(result.valid.map((r) => r.notes)).toEqual(['Admin tìm vendor', undefined]);
   });
 });
