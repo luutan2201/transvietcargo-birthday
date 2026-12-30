@@ -11,7 +11,6 @@ import { changeRequestService, summarizeRequest, type ChangeInput } from '../../
 import { giftFeedbackService } from '../../services/feedback/giftFeedbackService';
 import { giftPhotoService } from '../../services/gift/giftPhotoService';
 import { customerService } from '../../services/customer/customerService';
-import { guessCategory } from '../../services/gift/giftCatalogService';
 import { DETAIL_SECTIONS, displayFieldValue, getFieldDef, type FieldDef } from '../../utils/customerFields';
 import { editDeadline, formatDmy, giftDate, isEditOpen, isWindowOpen, type GiftWindow } from '../../utils/giftRules';
 import { cancelNote } from '../../utils/giftStatus';
@@ -64,7 +63,6 @@ export function CustomerDetailPanel({ customer, gifts, giftWindow, today, payers
   const [cancelling, setCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [picking, setPicking] = useState(false);
-  const [proposalGiftId, setProposalGiftId] = useState('');
   const [zoomUrl, setZoomUrl] = useState<string | null>(null);
 
   const direct = canEditCustomer(session);
@@ -115,6 +113,13 @@ export function CustomerDetailPanel({ customer, gifts, giftWindow, today, payers
       onUpdated(await customerService.update(customer.id, { giftId: gift.id }));
       ok(`Đã chọn "${gift.name}" cho ${customer.fullName}. Mọi người đều thấy hình quà này.`);
     } catch (err) { fail(err, 'Không chọn được quà'); }
+  }
+
+  async function proposeGift(gift: GiftCatalogItem) {
+    if (!confirm(`Đề xuất tặng "${gift.name}" cho ${customer.fullName}?`)) return;
+    try {
+      await sendRequest({ type: 'gift', giftId: gift.id, detail: '' });
+    } catch (err) { fail(err, 'Không gửi được đề xuất'); }
   }
 
   async function clearGift() {
@@ -365,14 +370,13 @@ export function CustomerDetailPanel({ customer, gifts, giftWindow, today, payers
             selectedId={customer.giftId}
             canPick={canChoose || (canRequest && editOpen)}
             pickLabel={canChoose ? 'Chọn quà này' : 'Đề xuất quà này'}
-            onPick={canChoose ? pickGift : (g) => { setProposalGiftId(g.id); ok(`Đã chọn "${g.name}" làm đề xuất, điền thêm nội dung rồi bấm Gửi đề xuất.`); }}
-            initialCategory={guessCategory(customer.giftSuggestion)}
+            onPick={canChoose ? pickGift : proposeGift}
           />
         </>
       )}
 
       {tab === 'gift' && canRequest && (
-        <GiftProposalBox customer={customer} gifts={gifts} giftId={proposalGiftId} onGiftChange={setProposalGiftId} open={editOpen} onSubmit={sendRequest} />
+        <GiftProposalBox customer={customer} open={editOpen} onSubmit={sendRequest} />
       )}
       {tab === 'gift' && giftRequests.length > 0 && (
         <div style={{ marginTop: 16 }}>

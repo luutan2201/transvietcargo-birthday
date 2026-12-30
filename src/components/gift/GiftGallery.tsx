@@ -24,8 +24,8 @@ interface Props {
  */
 export function GiftGallery({ customer, gifts, selectedId, canPick, onPick, initialCategory = '', pickLabel = 'Chọn quà này' }: Props) {
   const [category, setCategory] = useState<string>(initialCategory);
-  const [sameStation, setSameStation] = useState(true);
-  const [withinBudget, setWithinBudget] = useState(true);
+  const [sameStation, setSameStation] = useState(false);
+  const [withinBudget, setWithinBudget] = useState(false);
   const results = useMemo(
     () => giftsForCustomer(gifts, customer, { category, sameStation, withinBudget }),
     [gifts, customer, category, sameStation, withinBudget],
