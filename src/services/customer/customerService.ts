@@ -148,6 +148,7 @@ export const customerService = {
           giftLink: greetingType === 'gift_visit' ? (row.giftLink ?? existing.giftLink) : undefined,
           pic: row.pic ?? existing.pic,
           department: row.department ?? existing.department,
+          notes: row.notes ?? existing.notes,
         });
         results.updated++;
         continue;
@@ -172,6 +173,7 @@ export const customerService = {
         giftLink: greetingType === 'gift_visit' ? row.giftLink : undefined,
         pic: row.pic,
         department: row.department ?? 'COM',
+        notes: row.notes,
         ecardSent: false,
         giftGiven: false,
       });

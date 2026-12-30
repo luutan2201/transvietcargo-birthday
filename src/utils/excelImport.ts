@@ -16,6 +16,7 @@ export interface ImportRow {
   giftLink?: string;
   pic?: string;
   department?: Department;
+  notes?: string;
   /** Raw, unparsed Birthday cell value — kept for the import preview so
    * users can see exactly what was in the source cell vs. what was parsed. */
   rawBirthday?: string;
@@ -39,6 +40,7 @@ const COLUMN_ALIASES: Record<string, string[]> = {
   giftBudget: ['budget', 'ngân sách', 'ngan sach'],
   giftLink: ['link', 'url', 'gift link', 'link quà', 'link qua', 'đường dẫn', 'duong dan'],
   department: ['department', 'dept', 'phòng ban', 'phong ban', 'bộ phận', 'bo phan'],
+  notes: ['notes', 'note', 'ghi chú', 'ghi chu'],
   pic: ['pic', 'sales', 'sale phụ trách', 'sale phu trach', 'nhân viên sale', 'nhan vien sale'],
 };
 
@@ -181,6 +183,7 @@ export async function parseCustomerFile(file: File): Promise<ImportResult> {
       giftLink: normalizeExternalUrl(normalized.giftLink ? String(normalized.giftLink) : undefined),
       pic: normalized.pic ? String(normalized.pic) : undefined,
       department: mapDepartment(normalized.department),
+      notes: normalized.notes ? String(normalized.notes).trim() || undefined : undefined,
       rawBirthday: normalized.birthDate !== undefined && normalized.birthDate !== '' ? String(normalized.birthDate) : undefined,
     });
   });

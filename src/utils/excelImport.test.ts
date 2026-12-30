@@ -89,6 +89,19 @@ describe('parseCustomerFile — Link and PIC columns', () => {
   });
 });
 
+describe('parseCustomerFile — Notes column and DD/MM/YYYY birthdays', () => {
+  it('reads Ghi chú / Notes and keeps day and month exactly as written', async () => {
+    const csv = [
+      'Full Name,Email,Birthday,Notes',
+      'A,a@test.com,05/03/2026,Admin tìm vendor',
+      'B,b@test.com,31/01/2026,',
+    ].join('\n');
+    const result = await parseCustomerFile(csvFile(csv));
+    expect(result.valid.map((r) => r.birthDate)).toEqual(['2026-03-05', '2026-01-31']);
+    expect(result.valid.map((r) => r.notes)).toEqual(['Admin tìm vendor', undefined]);
+  });
+});
+
 describe('mapDepartment', () => {
   it('maps COM/Sales to COM and OPS/Operations to OPS', async () => {
     const { mapDepartment } = await import('./excelImport');
