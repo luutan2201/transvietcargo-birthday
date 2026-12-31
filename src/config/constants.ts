@@ -50,8 +50,7 @@ export const APP_NAME = 'TVC Birthday Management';
  * (Quy Trình Handle Sinh Nhật Khách Hàng, mục III.3) — Sales has a
  * separate mailbox per station rather than one shared address. */
 export function getEmailCcForStation(station: 'SGN' | 'DAD' | 'HAN'): string[] {
-  const cc = ['marketing@transvietcargo.com', `sales.${station.toLowerCase()}@transvietcargo.com`];
-  // Team DAD: also CC the DAD coordinator.
-  if (station === 'DAD') cc.push('huyen.dothiphuong@transvietcargo.com');
-  return cc;
+  // Team DAD has no sales mailbox: CC marketing + the DAD coordinator only.
+  if (station === 'DAD') return ['marketing@transvietcargo.com', 'huyen.dothiphuong@transvietcargo.com'];
+  return ['marketing@transvietcargo.com', `sales.${station.toLowerCase()}@transvietcargo.com`];
 }

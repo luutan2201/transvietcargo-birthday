@@ -21,8 +21,8 @@ describe('buildMailtoUrl', () => {
 
 import { getEmailCcForStation } from '../config/constants';
 describe('getEmailCcForStation', () => {
-  it('DAD also CCs huyen.dothiphuong', () => {
-    expect(getEmailCcForStation('DAD')).toEqual(['marketing@transvietcargo.com', 'sales.dad@transvietcargo.com', 'huyen.dothiphuong@transvietcargo.com']);
+  it('DAD CCs only marketing + huyen.dothiphuong', () => {
+    expect(getEmailCcForStation('DAD')).toEqual(['marketing@transvietcargo.com', 'huyen.dothiphuong@transvietcargo.com']);
   });
   it('SGN/HAN keep marketing + station sales only', () => {
     expect(getEmailCcForStation('SGN')).toEqual(['marketing@transvietcargo.com', 'sales.sgn@transvietcargo.com']);
