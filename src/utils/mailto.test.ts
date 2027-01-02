@@ -22,7 +22,7 @@ describe('buildMailtoUrl', () => {
 import { getEmailCcForStation } from '../config/constants';
 describe('getEmailCcForStation', () => {
   it('DAD CCs only marketing + huyen.dothiphuong', () => {
-    expect(getEmailCcForStation('DAD')).toEqual(['marketing@transvietcargo.com', 'huyen.dothiphuong@transvietcargo.com']);
+    expect(getEmailCcForStation('DAD')).toEqual(['marketing@transvietcargo.com', 'huyen.dophuong@transvietcargo.com']);
   });
   it('SGN/HAN keep marketing + station sales only', () => {
     expect(getEmailCcForStation('SGN')).toEqual(['marketing@transvietcargo.com', 'sales.sgn@transvietcargo.com']);

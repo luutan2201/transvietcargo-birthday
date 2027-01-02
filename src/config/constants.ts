@@ -51,6 +51,6 @@ export const APP_NAME = 'TVC Birthday Management';
  * separate mailbox per station rather than one shared address. */
 export function getEmailCcForStation(station: 'SGN' | 'DAD' | 'HAN'): string[] {
   // Team DAD has no sales mailbox: CC marketing + the DAD coordinator only.
-  if (station === 'DAD') return ['marketing@transvietcargo.com', 'huyen.dothiphuong@transvietcargo.com'];
+  if (station === 'DAD') return ['marketing@transvietcargo.com', 'huyen.dophuong@transvietcargo.com'];
   return ['marketing@transvietcargo.com', `sales.${station.toLowerCase()}@transvietcargo.com`];
 }
